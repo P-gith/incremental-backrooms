@@ -1,0 +1,131 @@
+:root {
+  --pared: #c9b458;
+  --pared-oscura: #8f7f35;
+  --moqueta: #6b5d22;
+  --texto: #2b2510;
+  --luz: #fffbe0;
+  --rojo: #8a1c12;
+  --locura: 0;
+  font-family: 'Courier New', ui-monospace, monospace;
+  color: var(--texto);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 46px, rgba(0, 0, 0, 0.04) 46px 48px),
+    linear-gradient(180deg, #d8c46a 0%, var(--pared) 60%, var(--pared-oscura) 100%);
+  overflow-x: hidden;
+}
+
+/* Fluorescente que parpadea */
+.luz {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% -10%, rgba(255, 251, 224, 0.55), transparent 60%);
+  animation: zumbido 7s infinite;
+}
+@keyframes zumbido {
+  0%, 91%, 93%, 100% { opacity: 1; }
+  92% { opacity: 0.35; }
+  96% { opacity: 0.8; }
+}
+
+.juego {
+  position: relative;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+}
+
+header { text-align: center; }
+.nivel { letter-spacing: 0.2em; font-size: 12px; opacity: 0.7; margin: 0; }
+h1 { font-size: 56px; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+.sub { margin: 0; opacity: 0.75; }
+h2 { font-size: 13px; letter-spacing: 0.15em; text-transform: uppercase; opacity: 0.7; margin: 0 0 8px; }
+
+.cordura { margin: 20px 0; }
+.cordura-label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+.barra { height: 10px; background: rgba(0, 0, 0, 0.18); border: 1px solid var(--texto); }
+#cordura-barra { height: 100%; background: var(--texto); transition: width 0.3s; }
+.panico #cordura-barra { background: var(--rojo); }
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 2px solid var(--texto);
+  background: rgba(255, 251, 224, 0.55);
+  transition: transform 0.05s, background 0.2s;
+}
+button:active:not(:disabled) { transform: scale(0.97); }
+button:disabled { opacity: 0.4; cursor: default; }
+
+.principal {
+  width: 100%;
+  padding: 22px;
+  font-size: 22px;
+  font-weight: bold;
+  letter-spacing: 0.1em;
+  background: var(--luz);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.principal small { font-size: 14px; opacity: 0.6; }
+
+.acciones { display: grid; gap: 8px; margin: 16px 0 24px; }
+.acciones button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; text-align: left; }
+.acciones strong { font-size: 15px; }
+.acciones em { font-style: normal; opacity: 0.6; margin-left: 6px; }
+.acciones span { font-size: 12px; opacity: 0.75; }
+
+.registro ul, .diario ul { list-style: none; padding: 0; margin: 0; font-size: 14px; line-height: 1.45; }
+.registro li { padding: 6px 0; border-bottom: 1px dashed rgba(43, 37, 16, 0.3); animation: aparecer 0.6s; }
+.registro li:not(:first-child) { opacity: 0.6; }
+.registro li.nota { font-style: italic; }
+.registro li.offline { color: var(--rojo); }
+.diario { margin-top: 24px; }
+.diario li { padding: 10px 12px; margin-bottom: 8px; background: rgba(255, 251, 224, 0.5); font-style: italic; transform: rotate(-0.4deg); }
+.diario li:nth-child(even) { transform: rotate(0.5deg); }
+@keyframes aparecer { from { opacity: 0; } }
+
+footer { display: flex; justify-content: space-between; align-items: center; margin-top: 32px; font-size: 12px; opacity: 0.6; }
+.link { border: none; background: none; text-decoration: underline; padding: 0; }
+
+/* ---- Cordura baja ---- */
+body.glitch .juego {
+  filter: saturate(calc(1 - var(--locura) * 0.7)) contrast(calc(1 + var(--locura) * 0.3));
+  animation: temblor calc(2s - var(--locura) * 1.5s) infinite;
+}
+body.glitch h1 { text-shadow: calc(var(--locura) * 3px) 0 rgba(138, 28, 18, 0.6), calc(var(--locura) * -3px) 0 rgba(0, 80, 160, 0.4); }
+body.glitch .luz { animation-duration: calc(7s - var(--locura) * 6s); }
+body.panico { background: linear-gradient(180deg, #a8984c, #5a4e1c); }
+
+@keyframes temblor {
+  0%, 94%, 100% { transform: translate(0); }
+  95% { transform: translate(calc(var(--locura) * 3px), calc(var(--locura) * -2px)); }
+  97% { transform: translate(calc(var(--locura) * -2px), calc(var(--locura) * 1px)); }
+}
+
+.susurro {
+  position: fixed;
+  pointer-events: none;
+  font-size: 14px;
+  letter-spacing: 0.2em;
+  color: var(--rojo);
+  opacity: 0;
+}
+.susurro.ver { animation: susurro 2.5s ease-out; }
+@keyframes susurro {
+  0% { opacity: 0; filter: blur(4px); }
+  20% { opacity: 0.8; filter: blur(0); }
+  100% { opacity: 0; filter: blur(2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .luz, body.glitch .juego { animation: none; }
+}
