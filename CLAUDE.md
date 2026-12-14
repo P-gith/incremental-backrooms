@@ -35,9 +35,11 @@ Idea central: **el número que sube es lo perdido que estás**, no el dinero. El
 | `src/game.ts` | Lógica pura: fórmulas, acciones, `tick(dt)`, progreso offline. Sin DOM. |
 | `src/story.ts` | Eventos narrativos (`EVENTOS`), notas (`nota: true`) y `SUSURROS` |
 | `src/ui.ts` | HTML, `render()`, `log()`, efectos de cordura baja (`efectosLocura`) |
-| `src/save.ts` | `guardar` / `cargar` / `borrar` |
+| `src/save.ts` | `guardar` / `cargar` / `borrar`, y ajustes de sonido aparte (`backrooms-idle-ajustes`, sobreviven a "Borrar partida") |
+| `src/audio.ts` | Audio ambiental con Web Audio API: música en bucle que se degrada con la cordura (lowpass, cortes) y estática en ráfagas sueltas bajo el umbral, nunca en bucle. Se inicia en el primer clic de Caminar. Valores en `CONFIG.audio`. |
+| `src/debug.ts` | Panel de depuración (cordura, pasos, fragmentos, valores del audio). Solo con `npm run dev`; no entra en el build. |
 | `src/main.ts` | Arranque, controles, bucle con `requestAnimationFrame`, autosave |
-| `src/style.css` | Estética Nivel 0 (amarillo, fluorescente que parpadea). La variable `--locura` (0–1) controla los efectos. |
+| `src/style.css` | Estética Nivel 0 (amarillo, fluorescente que parpadea). La variable `--locura` (0–1) controla los efectos. **Todo cabe en una pantalla, sin scroll de página**: tres columnas (mapa y tienda · juego · registro y notas); por debajo de 900 px, una columna a la vez con pestañas. Si añades contenido, compruébalo a 960×600 (tamaño típico de itch.io) y a 375×667. |
 
 Convenciones: lógica separada de la UI, contenido narrativo en `story.ts`, números en `config.ts`. Nombres en español.
 
@@ -45,11 +47,7 @@ Convenciones: lógica separada de la UI, contenido narrativo en `story.ts`, núm
 
 **Fase 1 (Nivel 0) — hecha**: caminar, cordura, agua de almendra, vagabundos, zapatos (mejora de clic), registro, notas, glitches, autosave y progreso offline.
 
-**Siguiente — Fase 2: No-clip (primer prestigio)**
-- Se desbloquea hacia los ~20.000 pasos totales (ya hay un evento que lo anuncia).
-- Da Fragmentos de Realidad según los pasos totales (fórmula con raíz o logaritmo).
-- Tienda de mejoras permanentes.
-- Animación o efecto de atravesar la pared.
+**Fase 2 (No-clip) — hecha**: botón "Atravesar la pared" desde 20.000 pasos en la vuelta; da `floor(sqrt(pasosTotales / 2000))` Fragmentos de Realidad; reinicia pasos, vagabundos, zapatos, agua y cordura, y conserva fragmentos, mejoras, notas y `vistos`. Tienda con 5 mejoras permanentes (Memoria muscular, Piel de moqueta, Olfato de almendra, Mapa a medio dibujar, Ecos), con números en `CONFIG.mejoras` y textos en `TEXTOS_MEJORAS`. Animación de cruce con velo negro (`animarNoclip`) y diálogo propio (`preguntar`). El guardado pasó a la versión 2: `pasosTotales` es "de esta vuelta" y `pasosHistoricos` el total de siempre.
 
 Después:
 - Fase 3: Nivel 1 con una mecánica nueva.

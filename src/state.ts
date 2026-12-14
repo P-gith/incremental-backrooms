@@ -1,20 +1,33 @@
 import { CONFIG } from './config';
 
+export type MejoraId = keyof typeof CONFIG.mejoras;
+export const MEJORA_IDS = Object.keys(CONFIG.mejoras) as MejoraId[];
+
 export interface GameState {
   version: number;
+  /** ---- Se reinician con cada no-clip ---- */
   pasos: number;
+  /** Pasos ganados en esta vuelta (sirven para calcular los fragmentos) */
   pasosTotales: number;
   cordura: number;
   agua: number;
   vagabundos: number;
   zapatos: number;
+
+  /** ---- Permanentes ---- */
+  /** Pasos de todas las vueltas */
+  pasosHistoricos: number;
   clics: number;
+  fragmentos: number;
+  fragmentosTotales: number;
+  noclips: number;
+  mejoras: Partial<Record<MejoraId, number>>;
   /** ids de mensajes/notas ya mostrados */
   vistos: string[];
   ultimoGuardado: number;
 }
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export function nuevoEstado(): GameState {
   return {
@@ -25,7 +38,12 @@ export function nuevoEstado(): GameState {
     agua: 0,
     vagabundos: 0,
     zapatos: 0,
+    pasosHistoricos: 0,
     clics: 0,
+    fragmentos: 0,
+    fragmentosTotales: 0,
+    noclips: 0,
+    mejoras: {},
     vistos: [],
     ultimoGuardado: Date.now(),
   };
