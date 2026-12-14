@@ -1,3 +1,5 @@
+/* Todo cabe en una sola pantalla: la ventana nunca hace scroll.
+   Escritorio: tres columnas. Pantallas estrechas (< 900 px): una columna a la vez, con pestañas. */
 :root {
   --pared: #c9b458;
   --pared-oscura: #8f7f35;
@@ -5,21 +7,24 @@
   --texto: #2b2510;
   --luz: #fffbe0;
   --rojo: #8a1c12;
+  --azul: #3a3f8c;
   --locura: 0;
+  /* Separaciones que se encogen en ventanas bajas (p. ej. el iframe de itch.io) */
+  --hueco: clamp(6px, 1.4vh, 14px);
   font-family: 'Courier New', ui-monospace, monospace;
   color: var(--texto);
 }
 
 * { box-sizing: border-box; }
 
+html, body { height: 100%; overflow: hidden; }
 body {
   margin: 0;
-  min-height: 100vh;
   background:
     repeating-linear-gradient(90deg, transparent 0 46px, rgba(0, 0, 0, 0.04) 46px 48px),
     linear-gradient(180deg, #d8c46a 0%, var(--pared) 60%, var(--pared-oscura) 100%);
-  overflow-x: hidden;
 }
+#app { height: 100%; }
 
 /* Fluorescente que parpadea */
 .luz {
@@ -35,20 +40,86 @@ body {
   96% { opacity: 0.8; }
 }
 
+/* ---- Esqueleto ---- */
 .juego {
   position: relative;
-  max-width: 480px;
+  height: 100%;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 24px 16px 40px;
+  padding: var(--hueco) 16px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--hueco);
 }
 
-header { text-align: center; }
-.nivel { letter-spacing: 0.2em; font-size: 12px; opacity: 0.7; margin: 0; }
-h1 { font-size: 56px; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
-.sub { margin: 0; opacity: 0.75; }
-h2 { font-size: 13px; letter-spacing: 0.15em; text-transform: uppercase; opacity: 0.7; margin: 0 0 8px; }
+.barra-sup { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.nivel { letter-spacing: 0.2em; font-size: 12px; opacity: 0.7; margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sonido { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.sonido button { opacity: 0.7; white-space: nowrap; }
+.sonido input { width: 90px; accent-color: var(--texto); }
+.sonido.mudo input { opacity: 0.35; }
 
-.cordura { margin: 20px 0; }
+.columnas {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 380px) minmax(0, 1fr);
+  gap: clamp(12px, 2.5vw, 40px);
+  min-height: 0;
+}
+.col {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  /* Último recurso si la ventana es muy baja: la columna hace scroll, nunca la página */
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(43, 37, 16, 0.3) transparent;
+}
+#col-centro { gap: var(--hueco); }
+
+/* Pestañas (solo en móvil) */
+.pestanas { display: none; }
+.pestanas button, .sub-pestanas button {
+  position: relative;
+  padding: 6px 10px;
+  font-size: 13px;
+  border-width: 0 0 2px;
+  border-color: transparent;
+  background: none;
+  opacity: 0.6;
+}
+.pestanas button[aria-selected='true'], .sub-pestanas button[aria-selected='true'] { border-color: var(--texto); opacity: 1; }
+.pestanas button.nuevo::after, .sub-pestanas button.nuevo::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rojo);
+}
+
+@media (max-width: 899px) {
+  .juego { padding: 8px 12px; }
+  .nivel { letter-spacing: 0.08em; }
+  .sonido input { width: 64px; }
+  .pestanas { display: flex; justify-content: space-around; border-bottom: 1px dashed rgba(43, 37, 16, 0.35); }
+  .pestanas button { flex: 1; }
+  .columnas { grid-template-columns: minmax(0, 520px); justify-content: center; }
+  .columnas[data-activo='progreso'] > :not(#col-progreso),
+  .columnas[data-activo='centro'] > :not(#col-centro),
+  .columnas[data-activo='registro'] > :not(#col-registro) { display: none; }
+}
+
+/* ---- Columna central ---- */
+header { text-align: center; }
+h1 { font-size: clamp(34px, 7vh, 56px); line-height: 1.1; margin: 0; font-variant-numeric: tabular-nums; }
+.sub { margin: 0; opacity: 0.75; }
+.totales { margin: 2px 0 0; font-size: 12px; opacity: 0.6; }
+h2 { font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase; opacity: 0.7; margin: 0 0 8px; }
+
 .cordura-label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
 .barra { height: 10px; background: rgba(0, 0, 0, 0.18); border: 1px solid var(--texto); }
 #cordura-barra { height: 100%; background: var(--texto); transition: width 0.3s; }
@@ -66,9 +137,10 @@ button:active:not(:disabled) { transform: scale(0.97); }
 button:disabled { opacity: 0.4; cursor: default; }
 
 .principal {
+  flex-shrink: 0;
   width: 100%;
-  padding: 22px;
-  font-size: 22px;
+  padding: clamp(10px, 2.6vh, 22px);
+  font-size: clamp(18px, 3vh, 22px);
   font-weight: bold;
   letter-spacing: 0.1em;
   background: var(--luz);
@@ -77,24 +149,37 @@ button:disabled { opacity: 0.4; cursor: default; }
 }
 .principal small { font-size: 14px; opacity: 0.6; }
 
-.acciones { display: grid; gap: 8px; margin: 16px 0 24px; }
-.acciones button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; text-align: left; }
-.acciones strong { font-size: 15px; }
+.acciones { display: grid; gap: clamp(4px, 1vh, 8px); }
+.acciones button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: clamp(5px, 1.2vh, 12px) 14px; text-align: left; }
+.acciones strong { font-size: 14px; }
 .acciones em { font-style: normal; opacity: 0.6; margin-left: 6px; }
 .acciones span { font-size: 12px; opacity: 0.75; }
 
-.registro ul, .diario ul { list-style: none; padding: 0; margin: 0; font-size: 14px; line-height: 1.45; }
-.registro li { padding: 6px 0; border-bottom: 1px dashed rgba(43, 37, 16, 0.3); animation: aparecer 0.6s; }
-.registro li:not(:first-child) { opacity: 0.6; }
-.registro li.nota { font-style: italic; }
-.registro li.offline { color: var(--rojo); }
-.diario { margin-top: 24px; }
-.diario li { padding: 10px 12px; margin-bottom: 8px; background: rgba(255, 251, 224, 0.5); font-style: italic; transform: rotate(-0.4deg); }
-.diario li:nth-child(even) { transform: rotate(0.5deg); }
+/* ---- Columna izquierda ---- */
+.vacio { margin: auto 0; text-align: center; font-size: 13px; font-style: italic; opacity: 0.45; }
+
+/* ---- Columna derecha: registro y notas ---- */
+.sub-pestanas { display: flex; gap: 4px; margin-bottom: 6px; border-bottom: 1px dashed rgba(43, 37, 16, 0.35); }
+.sub-pestanas button { font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase; padding: 4px 8px 6px; }
+.lista { list-style: none; padding: 0; margin: 0; font-size: 14px; line-height: 1.45; }
+#log { overflow: hidden; mask-image: linear-gradient(180deg, #000 70%, transparent); }
+#log li { padding: 6px 0; border-bottom: 1px dashed rgba(43, 37, 16, 0.3); animation: aparecer 0.6s; }
+#log li:not(:first-child) { opacity: 0.6; }
+#log li.nota { font-style: italic; }
+#log li.offline { color: var(--rojo); }
+#diario { padding-top: 4px; }
+#diario li { padding: 8px 12px; margin-bottom: 8px; background: rgba(255, 251, 224, 0.5); font-style: italic; transform: rotate(-0.4deg); }
+#diario li:nth-child(even) { transform: rotate(0.5deg); }
 @keyframes aparecer { from { opacity: 0; } }
 
-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 32px; font-size: 12px; opacity: 0.6; }
+footer { display: flex; justify-content: space-between; align-items: center; font-size: 12px; opacity: 0.6; }
 .link { border: none; background: none; text-decoration: underline; padding: 0; }
+
+/* Panel de depuración (solo en npm run dev) */
+.debug { position: fixed; left: 8px; bottom: 8px; z-index: 30; max-width: 180px; max-height: 90vh; overflow-y: auto; padding: 6px 8px; font-size: 11px; background: rgba(255, 251, 224, 0.92); border: 1px dashed var(--texto); }
+.debug summary { cursor: pointer; opacity: 0.7; }
+.debug pre { margin: 6px 0 0; font: inherit; white-space: pre-wrap; }
+.debug button { display: block; width: 100%; margin-top: 4px; padding: 3px 6px; font-size: 11px; border-width: 1px; text-align: left; }
 
 /* ---- Cordura baja ---- */
 body.glitch .juego {
@@ -129,3 +214,103 @@ body.panico { background: linear-gradient(180deg, #a8984c, #5a4e1c); }
 @media (prefers-reduced-motion: reduce) {
   .luz, body.glitch .juego { animation: none; }
 }
+
+/* ---- No-clip ---- */
+.fragmentos { margin: 2px 0 0; font-size: 13px; letter-spacing: 0.1em; color: var(--azul); }
+
+#btn-noclip {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: clamp(5px, 1.2vh, 12px) 14px;
+  text-align: left;
+  border-style: dashed;
+  background: rgba(58, 63, 140, 0.08);
+}
+#btn-noclip:not(:disabled) { animation: pared 3.2s infinite; }
+#btn-noclip strong { font-size: 14px; }
+#btn-noclip span { font-size: 12px; opacity: 0.75; }
+@keyframes pared {
+  0%, 86%, 100% { opacity: 1; transform: none; }
+  88% { opacity: 0.45; transform: skewX(-3deg); }
+  90% { opacity: 0.9; transform: none; }
+  92% { opacity: 0.6; }
+}
+
+.tienda .acciones button { width: 100%; }
+.tienda strong { display: flex; width: 100%; align-items: baseline; }
+h2 small { font-size: inherit; opacity: 0.6; letter-spacing: 0.05em; text-transform: none; }
+.tienda .acciones span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tienda .precio { margin-left: auto; padding-left: 8px; font-size: 13px; white-space: nowrap; }
+.tienda button:not(:disabled) .precio { color: var(--azul); }
+.tienda .acciones button { padding-block: clamp(4px, 0.9vh, 10px); }
+
+/* La pantalla se estira y se hunde al atravesar */
+body.atravesando .juego { animation: atravesar 1.4s ease-in forwards; }
+@keyframes atravesar {
+  0% { transform: none; filter: blur(0) hue-rotate(0deg) brightness(1); }
+  40% { transform: skewX(6deg) scaleX(1.04); filter: blur(1px) hue-rotate(30deg) brightness(0.9); }
+  100% { transform: scale(1.6) skewX(-12deg); filter: blur(10px) hue-rotate(60deg) brightness(0.3); opacity: 0.2; }
+}
+
+.velo {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #0b0a05;
+  color: #d8c46a;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s;
+  z-index: 20;
+}
+.velo.ver { opacity: 1; pointer-events: all; }
+.velo p { font-size: 18px; letter-spacing: 0.15em; text-align: center; padding: 0 24px; opacity: 0; }
+.velo p.ver { animation: linea 1.6s ease-in-out; }
+@keyframes linea {
+  0% { opacity: 0; filter: blur(4px); }
+  30%, 70% { opacity: 1; filter: blur(0); }
+  100% { opacity: 0; }
+}
+
+/* Diálogo dentro de la página */
+.dialogo {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 17, 6, 0.55);
+  z-index: 10;
+}
+.dialogo[hidden] { display: none; }
+.dialogo .caja {
+  max-width: 360px;
+  margin: 16px;
+  padding: 20px;
+  background: var(--luz);
+  border: 2px solid var(--texto);
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.25);
+}
+.dialogo p { margin: 0 0 16px; line-height: 1.5; }
+.dialogo .botones { display: flex; gap: 8px; justify-content: flex-end; }
+.dialogo .botones button { padding: 8px 14px; }
+#dialogo-si { background: var(--texto); color: var(--luz); }
+
+@media (prefers-reduced-motion: reduce) {
+  #btn-noclip:not(:disabled), body.atravesando .juego { animation: none; }
+}
+
+/* ---- Mapa a medio dibujar ---- */
+.mapa { margin: 0 0 var(--hueco); }
+.mapa ol { list-style: none; margin: 0; padding: 4px 0 0 14px; border-left: 2px dashed rgba(43, 37, 16, 0.45); font-size: 13px; }
+.mapa li { position: relative; display: flex; flex-direction: column; padding: clamp(2px, 0.5vh, 5px) 0; line-height: 1.3; }
+.mapa li::before { content: ''; position: absolute; left: -20px; top: clamp(4px, 0.9vh, 8px); width: 8px; height: 8px; border: 2px solid var(--texto); background: var(--pared); border-radius: 50%; }
+.mapa li.alcanzado::before { background: var(--texto); }
+.mapa li.alcanzado span { text-decoration: line-through; text-decoration-color: rgba(43, 37, 16, 0.5); opacity: 0.65; }
+.mapa li.oculto { opacity: 0.45; }
+.mapa li.oculto::before { border-style: dotted; }
+.mapa li small { font-size: 11px; opacity: 0.65; }
+.borron { letter-spacing: -0.05em; filter: blur(0.6px); }

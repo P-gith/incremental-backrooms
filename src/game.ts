@@ -1,18 +1,58 @@
 import { CONFIG } from './config';
-import type { GameState } from './state';
+import { type GameState, type MejoraId, nuevoEstado } from './state';
+import { HITOS } from './story';
+
+// ---- Mejoras permanentes ----
+
+export function nivelMejora(s: GameState, id: MejoraId): number {
+  return s.mejoras[id] ?? 0;
+}
+
+/** Efecto acumulado de una mejora: valor × nivel */
+function efecto(s: GameState, id: MejoraId): number {
+  return CONFIG.mejoras[id].valor * nivelMejora(s, id);
+}
+
+export function costoMejora(s: GameState, id: MejoraId): number {
+  const m = CONFIG.mejoras[id];
+  return Math.floor(m.costoBase * m.crecimiento ** nivelMejora(s, id));
+}
+
+export function mejoraAlMax(s: GameState, id: MejoraId): boolean {
+  return nivelMejora(s, id) >= CONFIG.mejoras[id].max;
+}
+
+export function comprarMejora(s: GameState, id: MejoraId): boolean {
+  if (mejoraAlMax(s, id)) return false;
+  const c = costoMejora(s, id);
+  if (s.fragmentos < c) return false;
+  s.fragmentos -= c;
+  s.mejoras[id] = nivelMejora(s, id) + 1;
+  return true;
+}
 
 // ---- Fórmulas ----
 
 export function costoVagabundo(s: GameState): number {
-  return Math.floor(CONFIG.vagabundo.costoBase * CONFIG.vagabundo.crecimiento ** s.vagabundos);
+  const descuento = 1 - efecto(s, 'mapa');
+  return Math.floor(CONFIG.vagabundo.costoBase * CONFIG.vagabundo.crecimiento ** s.vagabundos * descuento);
 }
 
 export function costoZapatos(s: GameState): number {
   return Math.floor(CONFIG.zapatos.costoBase * CONFIG.zapatos.crecimiento ** s.zapatos);
 }
 
+/** Multiplicador permanente de pasos (Memoria muscular) */
+export function multMemoria(s: GameState): number {
+  return 1 + efecto(s, 'memoria');
+}
+
+function multAgua(s: GameState): number {
+  return 1 + efecto(s, 'olfato');
+}
+
 export function pasosPorClic(s: GameState): number {
-  return 1 + s.zapatos * CONFIG.zapatos.bonusPorNivel;
+  return (1 + s.zapatos * CONFIG.zapatos.bonusPorNivel) * multMemoria(s);
 }
 
 /** Multiplicador por cordura: en pánico todo rinde la mitad */
@@ -21,11 +61,70 @@ export function multCordura(s: GameState): number {
 }
 
 export function pasosPorSegundo(s: GameState): number {
-  return s.vagabundos * CONFIG.vagabundo.pps * multCordura(s);
+  return s.vagabundos * CONFIG.vagabundo.pps * multMemoria(s) * multCordura(s);
 }
 
 export function drenajeCordura(s: GameState): number {
-  return CONFIG.cordura.drenajeBase + s.vagabundos * CONFIG.cordura.drenajePorVagabundo;
+  const base = CONFIG.cordura.drenajeBase + s.vagabundos * CONFIG.cordura.drenajePorVagabundo;
+  return base * (1 - efecto(s, 'piel'));
+}
+
+// ---- No-clip ----
+
+/** Fragmentos que darías si atravesaras ahora (0 si aún no puedes) */
+export function fragmentosPorNoclip(s: GameState): number {
+  if (s.pasosTotales < CONFIG.noclip.pasosMin) return 0;
+  return Math.floor(Math.sqrt(s.pasosTotales / CONFIG.noclip.divisor));
+}
+
+/** Atraviesa la pared: reinicia la vuelta y devuelve los fragmentos ganados */
+export function hacerNoclip(s: GameState): number {
+  const ganados = fragmentosPorNoclip(s);
+  if (ganados <= 0) return 0;
+  const permanentes = {
+    pasosHistoricos: s.pasosHistoricos,
+    clics: s.clics,
+    fragmentos: s.fragmentos + ganados,
+    fragmentosTotales: s.fragmentosTotales + ganados,
+    noclips: s.noclips + 1,
+    mejoras: s.mejoras,
+    vistos: s.vistos,
+  };
+  Object.assign(s, nuevoEstado(), permanentes);
+  s.vagabundos = efecto(s, 'ecos');
+  return ganados;
+}
+
+// ---- Mapa ----
+
+export type EstadoHito = 'oculto' | 'dibujado' | 'alcanzado';
+
+const idMapa = (id: string) => 'mapa:' + id;
+
+/** Dibuja en el mapa los hitos a los que te estás acercando. Devuelve cuántos son nuevos. */
+export function revisarMapa(s: GameState): number {
+  let nuevos = 0;
+  for (const h of HITOS) {
+    if (h.pasos === null || s.vistos.includes(idMapa(h.id))) continue;
+    if (s.pasosTotales >= h.pasos * CONFIG.mapa.revelarAl) {
+      s.vistos.push(idMapa(h.id));
+      nuevos++;
+    }
+  }
+  return nuevos;
+}
+
+export function estadoMapa(s: GameState): { texto: string; pasos: number | null; estado: EstadoHito }[] {
+  return HITOS.map((h) => ({
+    texto: h.texto,
+    pasos: h.pasos,
+    estado:
+      h.pasos === null || !s.vistos.includes(idMapa(h.id))
+        ? 'oculto'
+        : s.pasosTotales >= h.pasos
+          ? 'alcanzado'
+          : 'dibujado',
+  }));
 }
 
 // ---- Acciones ----
@@ -33,13 +132,14 @@ export function drenajeCordura(s: GameState): number {
 function ganarPasos(s: GameState, n: number): void {
   s.pasos += n;
   s.pasosTotales += n;
+  s.pasosHistoricos += n;
 }
 
 /** Devuelve true si encontró agua en este clic */
 export function caminar(s: GameState): boolean {
   s.clics++;
   ganarPasos(s, pasosPorClic(s) * multCordura(s));
-  if (Math.random() < CONFIG.agua.probPorClic) {
+  if (Math.random() < CONFIG.agua.probPorClic * multAgua(s)) {
     s.agua++;
     return true;
   }
@@ -77,7 +177,7 @@ export function tick(s: GameState, dt: number): void {
   s.cordura = Math.max(0, s.cordura - drenajeCordura(s) * dt);
 
   // Los vagabundos encuentran agua de forma acumulativa (fracciones)
-  s.agua += s.vagabundos * CONFIG.agua.porVagabundoPorSeg * dt;
+  s.agua += s.vagabundos * CONFIG.agua.porVagabundoPorSeg * multAgua(s) * dt;
 }
 
 /** Simula el tiempo fuera y devuelve los pasos ganados */
