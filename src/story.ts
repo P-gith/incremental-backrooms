@@ -64,6 +64,11 @@ export const EVENTOS: Evento[] = [
     texto: '"La letra de estas notas es igual a la mía. No recuerdo haberlas escrito."',
   },
   {
+    id: 'puerta',
+    cuando: (s) => s.nivel === 0 && s.pasosTotales >= CONFIG.puerta.pasosAparece,
+    texto: 'Entre dos pasillos idénticos hay una puerta que antes no estaba. No tiene pomo. No tiene bisagras.',
+  },
+  {
     id: 'pasos20k',
     cuando: (s) => s.pasosTotales >= 20_000,
     texto: 'Una pared parpadea, como si no estuviera del todo ahí. Si empujas lo bastante fuerte, quizá ceda.',
@@ -92,6 +97,34 @@ export const EVENTOS: Evento[] = [
     nota: true,
     texto: '"Tercera vez que cruzo. O cuarta. La mancha de la moqueta tiene ahora la forma de mi mano."',
   },
+
+  // ---- Pistas de la puerta: una por No-clip. Las tres juntas dicen cómo abrirla. ----
+  {
+    id: 'pista1',
+    cuando: (s) => s.noclips >= 1 && s.vistos.includes('puerta') && s.pasosTotales >= 3_000,
+    nota: true,
+    texto:
+      '"Hay una puerta a quince mil pasos de la primera mancha. No se abre para quien acaba de llegar. Crucé la pared una vez y seguía sin abrirse."',
+  },
+  {
+    id: 'pista2',
+    cuando: (s) => s.noclips >= 2 && s.vistos.includes('puerta') && s.pasosTotales >= 8_000,
+    nota: true,
+    texto:
+      '"Dos veces al otro lado. La puerta ya me mira distinto. Pegué la oreja: detrás no zumba nada. Creo que lo que la cierra es la luz."',
+  },
+  {
+    id: 'pista3',
+    cuando: (s) => s.noclips >= 3 && s.vistos.includes('puerta') && s.pasosTotales >= 2_000,
+    nota: true,
+    texto:
+      '"Tres. Ya basta. Ahora tienen que irse las luces, y solo se van si se te va la cabeza: deja el agua. Cuando todo quede negro, empuja." La letra es la tuya.',
+  },
+  {
+    id: 'nivel1',
+    cuando: (s) => s.nivel >= 1,
+    texto: 'Aquí el aire es más frío y las luces fallan de otra manera. Esto ya no es el vestíbulo.',
+  },
   {
     id: 'noclip5',
     cuando: (s) => s.noclips >= 5,
@@ -107,6 +140,7 @@ export const EVENTOS: Evento[] = [
 export const HITOS: { id: string; pasos: number | null; texto: string }[] = [
   { id: 'papel', pasos: 500, texto: 'Papel arrugado junto a un enchufe' },
   { id: 'letra', pasos: 5_000, texto: 'Más papeles. La misma letra' },
+  { id: 'puerta', pasos: CONFIG.puerta.pasosAparece, texto: 'Una puerta sin pomo' },
   { id: 'pared', pasos: CONFIG.noclip.pasosMin, texto: 'Una pared que no está del todo ahí' },
   { id: 'mas-alla', pasos: null, texto: 'Más allá de lo dibujado' },
 ];
@@ -122,6 +156,33 @@ export const TEXTOS_MEJORAS: Record<MejoraId, { nombre: string; efecto: (v: numb
 
 /** Lo que se ve mientras atraviesas la pared */
 export const TEXTO_NOCLIP = ['La pared cede como agua tibia.', 'Caes hacia ningún lado.', 'Hueles a moqueta húmeda.'];
+
+/** Textos de la puerta al Nivel 1 */
+export const TEXTOS_PUERTA = {
+  nombre: 'Una puerta sin pomo',
+  /** Mensaje con la puerta cerrada, según los No-clips hechos (0, 1, 2…). Se usa el último si hay más. */
+  cerrada: [
+    'La puerta no reconoce tu forma. Aún eres demasiado real.',
+    'La puerta no reconoce tu forma. Aún eres real. Algo menos que antes.',
+    'La puerta casi reconoce tu forma. Queda poco de ti a este lado.',
+  ],
+  /** Con los No-clips cumplidos pero las luces encendidas */
+  conLuz: 'La puerta te reconoce. Pero no se abre mientras la luz mire.',
+  /** A oscuras, sin los No-clips cumplidos */
+  oscuraSinReconocer: 'En la oscuridad la puerta parece más cerca. Sigue sin reconocerte.',
+  /** A oscuras y lista para abrirse */
+  abierta: 'En la oscuridad, la puerta respira. Empuja.',
+  /** Lo que pasa al tocarla cuando no se abre (sale en el registro) */
+  golpes: [
+    'Empujas. La madera está tibia, como si alguien acabara de apoyarse al otro lado.',
+    'Llamas con los nudillos. El zumbido responde con el mismo ritmo.',
+    'Pegas la oreja. Nada. Ni siquiera el zumbido.',
+  ],
+  /** Lo que se ve mientras la cruzas */
+  cruce: ['La puerta se abre hacia dentro de ti.', 'El zumbido se queda atrás.', 'Huele a hormigón mojado.'],
+  /** Aviso en el registro cuando empieza un apagón del Nivel 0 */
+  apagon: 'Las luces se apagan todas a la vez. Bajo la puerta asoma una rendija que no es luz.',
+};
 
 /** Frases sueltas que aparecen cuando la cordura está baja */
 export const SUSURROS = [

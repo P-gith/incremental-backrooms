@@ -87,12 +87,35 @@ export function hacerNoclip(s: GameState): number {
     fragmentos: s.fragmentos + ganados,
     fragmentosTotales: s.fragmentosTotales + ganados,
     noclips: s.noclips + 1,
+    nivel: s.nivel,
     mejoras: s.mejoras,
     vistos: s.vistos,
   };
   Object.assign(s, nuevoEstado(), permanentes);
   s.vagabundos = efecto(s, 'ecos');
   return ganados;
+}
+
+// ---- Puerta al Nivel 1 ----
+
+/** La puerta está a la vista en esta vuelta (solo en el Nivel 0) */
+export function puertaVisible(s: GameState): boolean {
+  return s.nivel === 0 && s.pasosTotales >= CONFIG.puerta.pasosAparece;
+}
+
+/** Has atravesado la pared las veces suficientes: ya no eres "demasiado real" */
+export function puertaTeReconoce(s: GameState): boolean {
+  return s.noclips >= CONFIG.puerta.noclipsNecesarios;
+}
+
+/** Solo se abre si te reconoce y además está todo a oscuras */
+export function puedeAbrirPuerta(s: GameState, aOscuras: boolean): boolean {
+  return puertaVisible(s) && puertaTeReconoce(s) && aOscuras;
+}
+
+/** Cruzas al Nivel 1. Lo de esta vuelta viene contigo. */
+export function cruzarPuerta(s: GameState): void {
+  s.nivel = 1;
 }
 
 // ---- Mapa ----

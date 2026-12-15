@@ -21,6 +21,8 @@ export interface GameState {
   fragmentos: number;
   fragmentosTotales: number;
   noclips: number;
+  /** Nivel en el que estás (0 = el vestíbulo). Se cambia cruzando la puerta. */
+  nivel: number;
   mejoras: Partial<Record<MejoraId, number>>;
   /** ids de mensajes/notas ya mostrados */
   vistos: string[];
@@ -43,6 +45,7 @@ export function nuevoEstado(): GameState {
     fragmentos: 0,
     fragmentosTotales: 0,
     noclips: 0,
+    nivel: 0,
     mejoras: {},
     vistos: [],
     ultimoGuardado: Date.now(),

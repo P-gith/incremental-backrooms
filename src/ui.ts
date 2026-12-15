@@ -8,109 +8,160 @@ import {
   estadoMapa,
   fragmentosPorNoclip,
   mejoraAlMax,
+  puertaTeReconoce,
+  puertaVisible,
   nivelMejora,
   pasosPorClic,
   pasosPorSegundo,
 } from './game';
 import { type GameState, MEJORA_IDS } from './state';
-import { SUSURROS, TEXTO_NOCLIP, TEXTOS_MEJORAS } from './story';
+import { SUSURROS, TEXTO_NOCLIP, TEXTOS_MEJORAS, TEXTOS_PUERTA } from './story';
+
+const NOMBRE_NIVEL_0 = 'NIVEL 0 · "EL VESTÍBULO"';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
 export function montarUI(root: HTMLElement): void {
   root.innerHTML = `
+    <div class="escena" id="escena">
+      <div class="pasillo" id="pasillo" aria-hidden="true">
+        <div class="tunel">
+          <div class="tramo" id="tramo">
+            <div class="plano techo"></div>
+            <div class="plano tubos"></div>
+            <div class="plano suelo"></div>
+            <div class="plano pared izq"></div>
+            <div class="plano pared der"></div>
+          </div>
+          <div class="plano suelo nb"></div>
+          <div class="plano techo nb"></div>
+          <div class="plano pared izq nb"></div>
+          <div class="plano pared der nb"></div>
+          <div class="plano fondo"></div>
+        </div>
+      </div>
+      <canvas aria-hidden="true"></canvas>
+      <div class="almacen" id="almacen" aria-hidden="true"></div>
+      <div class="niebla" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
     <div class="luz"></div>
-    <main class="juego">
-      <div class="barra-sup">
-        <p class="nivel">NIVEL 0 · "EL VESTÍBULO"</p>
-        <div class="sonido">
-          <button id="btn-silencio" class="link" aria-pressed="false">Sonido: sí</button>
-          <input id="volumen" type="range" min="0" max="100" step="1" aria-label="Volumen general" />
+    <div class="efectos" id="efectos" aria-hidden="true"></div>
+
+    <main class="hud">
+      <div class="hud-sup">
+        <div class="hud-esquina">
+          <p class="rec"><span class="rec-punto">●</span> REC <span id="rec-tiempo">0:00:00</span></p>
+          <p class="nivel" id="nivel-nombre">${NOMBRE_NIVEL_0}</p>
+          <p class="fragmentos" id="fragmentos-wrap" hidden>◇ <span id="fragmentos">0</span> <small>Fragmentos</small></p>
+        </div>
+
+        <header class="contador">
+          <h1 id="pasos">0</h1>
+          <p class="sub"><span id="pps">0</span> pasos/s</p>
+          <p class="totales"><span id="totales">0</span> en esta vuelta<span id="historicos-wrap" hidden> · <span id="historicos">0</span> en total</span></p>
+        </header>
+
+        <div class="hud-esquina der">
+          <div class="sonido">
+            <button id="btn-silencio" class="link" aria-pressed="false">Sonido: sí</button>
+            <input id="volumen" type="range" min="0" max="100" step="1" aria-label="Volumen general" />
+          </div>
+          <nav class="menu" aria-label="Secciones">
+            <button data-panel="progreso" aria-expanded="false">Mapa</button>
+            <button data-panel="registro" aria-expanded="false">Registro</button>
+          </nav>
         </div>
       </div>
 
-      <nav class="pestanas" role="tablist" aria-label="Secciones">
-        <button role="tab" data-panel="progreso">Mapa</button>
-        <button role="tab" data-panel="centro" aria-selected="true">Caminar</button>
-        <button role="tab" data-panel="registro">Registro</button>
-      </nav>
+      <section class="puerta" id="puerta-wrap" hidden>
+        <button id="btn-puerta" aria-describedby="puerta-info">
+          <strong>${TEXTOS_PUERTA.nombre}</strong>
+        </button>
+        <p id="puerta-info"></p>
+      </section>
 
-      <div class="columnas" data-activo="centro">
-        <div class="col" id="col-progreso">
-          <p class="vacio" id="progreso-vacio">Todavía no sabes dónde estás.</p>
+      <div class="hud-inf">
+        <section class="cordura">
+          <div class="cordura-label"><span>CORDURA</span><span id="cordura-num">100%</span></div>
+          <div class="barra"><div id="cordura-barra"></div></div>
+          <p class="drenaje" id="drenaje"></p>
+          <button id="btn-agua" class="tarjeta botella">
+            <strong>Agua de almendra <em>×<b id="agua">0</b></em></strong>
+            <span>Beber · +${CONFIG.agua.curacion} cordura</span>
+          </button>
+        </section>
 
-          <section class="mapa" id="mapa-wrap" hidden>
-            <h2>Mapa a medio dibujar</h2>
-            <ol id="mapa"></ol>
-          </section>
-
-          <section class="tienda" id="tienda-wrap" hidden>
-            <h2>Lo que traes del otro lado <small>· por nivel</small></h2>
-            <div class="acciones">
-              ${MEJORA_IDS.map(
-                (id) => `
-              <button id="mej-${id}">
-                <strong>${TEXTOS_MEJORAS[id].nombre} <em id="mej-${id}-n"></em><b class="precio" id="mej-${id}-costo"></b></strong>
-                <span>${TEXTOS_MEJORAS[id].efecto(CONFIG.mejoras[id].valor)}</span>
-              </button>`,
-              ).join('')}
-            </div>
-          </section>
+        <div class="centro-inf">
+          <p class="subtitulo" id="subtitulo" aria-live="polite"></p>
+          <button id="btn-caminar" class="principal">Caminar <small id="ppc">+1</small></button>
+          <p class="pista">o haz clic en el pasillo</p>
         </div>
 
-        <div class="col" id="col-centro">
-          <header>
-            <h1 id="pasos">0</h1>
-            <p class="sub"><span id="pps">0</span> pasos/s</p>
-            <p class="totales"><span id="totales">0</span> pasos en esta vuelta<span id="historicos-wrap" hidden> · <span id="historicos">0</span> en total</span></p>
-            <p class="fragmentos" id="fragmentos-wrap" hidden>◇ <span id="fragmentos">0</span> Fragmentos de Realidad</p>
-          </header>
-
-          <section class="cordura">
-            <div class="cordura-label"><span>Cordura</span><span id="cordura-num">100%</span></div>
-            <div class="barra"><div id="cordura-barra"></div></div>
-          </section>
-
-          <button id="btn-caminar" class="principal">Caminar <small id="ppc">+1</small></button>
-
-          <section class="acciones">
-            <button id="btn-agua">
-              <strong>Beber agua de almendra</strong>
-              <span>Tienes <b id="agua">0</b> · +${CONFIG.agua.curacion} cordura</span>
-            </button>
-            <button id="btn-vag">
-              <strong>Reclutar vagabundo <em id="vag-n">0</em></strong>
-              <span>Cuesta <b id="vag-costo">0</b> · camina ${CONFIG.vagabundo.pps}/s por ti</span>
-            </button>
-            <button id="btn-zap">
-              <strong>Zapatos gastados <em id="zap-n">0</em></strong>
-              <span>Cuesta <b id="zap-costo">0</b> · +${CONFIG.zapatos.bonusPorNivel} paso por clic</span>
-            </button>
-          </section>
-
-          <section class="noclip" id="noclip-wrap" hidden>
-            <button id="btn-noclip">
+        <section class="acciones tarjetas">
+          <button id="btn-vag" class="tarjeta">
+            <strong>Vagabundo <em id="vag-n">0</em></strong>
+            <span><b id="vag-costo">0</b> pasos · camina ${CONFIG.vagabundo.pps}/s por ti</span>
+          </button>
+          <button id="btn-zap" class="tarjeta">
+            <strong>Zapatos gastados <em id="zap-n">0</em></strong>
+            <span><b id="zap-costo">0</b> pasos · +${CONFIG.zapatos.bonusPorNivel} paso por clic</span>
+          </button>
+          <div class="noclip" id="noclip-wrap" hidden>
+            <button id="btn-noclip" class="tarjeta">
               <strong>Atravesar la pared</strong>
               <span id="noclip-info"></span>
             </button>
-          </section>
-        </div>
-
-        <div class="col" id="col-registro">
-          <div class="sub-pestanas" role="tablist" aria-label="Registro y notas">
-            <button role="tab" data-lista="log" aria-selected="true">Registro</button>
-            <button role="tab" data-lista="diario" id="tab-diario" hidden>Notas <span id="notas-n">0</span></button>
           </div>
-          <ul id="log" class="lista"></ul>
-          <ul id="diario" class="lista" hidden></ul>
+        </section>
+      </div>
+    </main>
+
+    <aside class="cajon" id="cajon" data-activo="progreso" hidden aria-label="Mapa y registro">
+      <div class="cajon-cab">
+        <div class="pestanas" role="tablist">
+          <button role="tab" data-panel="progreso" aria-selected="true">Mapa</button>
+          <button role="tab" data-panel="registro">Registro</button>
         </div>
+        <button class="cerrar" id="cajon-cerrar" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="col" id="col-progreso">
+        <p class="vacio" id="progreso-vacio">Todavía no sabes dónde estás.</p>
+
+        <section class="mapa" id="mapa-wrap" hidden>
+          <h2>Mapa a medio dibujar</h2>
+          <ol id="mapa"></ol>
+        </section>
+
+        <section class="tienda" id="tienda-wrap" hidden>
+          <h2>Lo que traes del otro lado <small>· por nivel</small></h2>
+          <div class="acciones">
+            ${MEJORA_IDS.map(
+              (id) => `
+            <button id="mej-${id}">
+              <strong>${TEXTOS_MEJORAS[id].nombre} <em id="mej-${id}-n"></em><b class="precio" id="mej-${id}-costo"></b></strong>
+              <span>${TEXTOS_MEJORAS[id].efecto(CONFIG.mejoras[id].valor)}</span>
+            </button>`,
+            ).join('')}
+          </div>
+        </section>
+      </div>
+
+      <div class="col" id="col-registro" hidden>
+        <div class="sub-pestanas" role="tablist" aria-label="Registro y notas">
+          <button role="tab" data-lista="log" aria-selected="true">Registro</button>
+          <button role="tab" data-lista="diario" id="tab-diario" hidden>Notas <span id="notas-n">0</span></button>
+        </div>
+        <ul id="log" class="lista"></ul>
+        <ul id="diario" class="lista" hidden></ul>
       </div>
 
       <footer>
-        <span id="drenaje"></span>
         <button id="btn-reset" class="link">Borrar partida</button>
       </footer>
-    </main>
+    </aside>
+
+    <div class="vhs" aria-hidden="true"><div class="vhs-ruido"></div><div class="vhs-banda"></div></div>
     <div id="susurro" class="susurro"></div>
     <div id="dialogo" class="dialogo" hidden>
       <div class="caja" role="dialog" aria-modal="true" aria-labelledby="dialogo-texto">
@@ -124,6 +175,42 @@ export function montarUI(root: HTMLElement): void {
     <div id="velo" class="velo"><p id="velo-texto"></p></div>
   `;
   montarPestanas();
+}
+
+// ---- Escena de fondo del nivel (la dibuja luces.ts) ----
+
+export function contenedorAlmacen(): HTMLElement {
+  return $('#almacen');
+}
+
+export function canvasEscena(): HTMLCanvasElement {
+  return $<HTMLCanvasElement>('#escena canvas');
+}
+
+/**
+ * Muestra la escena de fondo. Con `intro`, primero se ve nítida y sin interfaz
+ * durante CONFIG.luces.fondo.introMs, y luego se oscurece y pasa detrás de los números.
+ * Se resuelve cuando la escena ya está en el fondo.
+ */
+export async function mostrarEscena(nombreNivel: string, intro: boolean): Promise<void> {
+  const F = CONFIG.luces.fondo;
+  const body = document.body;
+  body.style.setProperty('--escena-brillo', String(F.brillo));
+  body.style.setProperty('--escena-blur', `${F.desenfoquePx}px`);
+  body.style.setProperty('--escena-transicion', `${F.transicionMs}ms`);
+  $('#nivel-nombre').textContent = nombreNivel;
+  body.classList.add('con-escena');
+  if (!intro) return;
+  body.classList.add('intro');
+  await esperar(F.introMs);
+  body.classList.remove('intro');
+  await esperar(F.transicionMs);
+}
+
+/** Vuelve al pasillo de CSS (Nivel 0) */
+export function ocultarEscena(): void {
+  document.body.classList.remove('con-escena', 'intro');
+  $('#nivel-nombre').textContent = NOMBRE_NIVEL_0;
 }
 
 /** Diálogo dentro de la página (confirm() no funciona embebido en itch.io) */
@@ -153,8 +240,16 @@ export function preguntar(texto: string, si: string, no: string): Promise<boolea
 
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** La pantalla se deforma, se va a negro, y `alCruzar` se ejecuta con la pantalla tapada */
-export async function animarNoclip(alCruzar: () => void): Promise<void> {
+/**
+ * La pantalla se deforma, se va a negro, y `alCruzar` se ejecuta con la pantalla tapada.
+ * `lineas`: lo que se lee a oscuras. `antesDeVolver`: se espera antes de quitar el velo
+ * (p. ej. montar la escena del nuevo nivel para que no se vea el anterior).
+ */
+export async function animarNoclip(
+  alCruzar: () => void,
+  lineas: readonly string[] = TEXTO_NOCLIP,
+  antesDeVolver?: () => Promise<unknown>,
+): Promise<void> {
   const rapido = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const velo = $('#velo');
   const texto = $('#velo-texto');
@@ -164,7 +259,7 @@ export async function animarNoclip(alCruzar: () => void): Promise<void> {
   await esperar(rapido ? 200 : 800);
   document.body.classList.remove('atravesando');
   alCruzar();
-  for (const linea of TEXTO_NOCLIP) {
+  for (const linea of lineas) {
     texto.textContent = linea;
     texto.classList.remove('ver');
     void texto.offsetWidth;
@@ -172,19 +267,24 @@ export async function animarNoclip(alCruzar: () => void): Promise<void> {
     await esperar(rapido ? 900 : 1600);
   }
   texto.textContent = '';
+  if (antesDeVolver) await antesDeVolver();
   velo.classList.remove('ver');
 }
 
-/** Pestañas: en móvil eligen la columna visible; en el registro, entre registro y notas */
+/** Mapa y registro van en un cajón que se abre desde el HUD; dentro, registro y notas */
 function montarPestanas(): void {
-  const columnas = $('.columnas');
-  for (const b of document.querySelectorAll<HTMLButtonElement>('.pestanas button')) {
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.menu button, .cajon .pestanas button')) {
     b.addEventListener('click', () => {
-      columnas.dataset.activo = b.dataset.panel;
-      for (const o of document.querySelectorAll('.pestanas button')) o.setAttribute('aria-selected', String(o === b));
-      b.classList.remove('nuevo');
+      const cajon = $('#cajon');
+      const mismo = !cajon.hidden && cajon.dataset.activo === b.dataset.panel;
+      // Desde el HUD, pulsar otra vez la misma sección cierra el cajón
+      abrirCajon(mismo && b.closest('.menu') ? null : b.dataset.panel!);
     });
   }
+  $('#cajon-cerrar').addEventListener('click', () => abrirCajon(null));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('#cajon').hidden && $('#dialogo').hidden) abrirCajon(null);
+  });
   for (const b of document.querySelectorAll<HTMLButtonElement>('.sub-pestanas button')) {
     b.addEventListener('click', () => {
       for (const o of document.querySelectorAll<HTMLButtonElement>('.sub-pestanas button')) {
@@ -196,13 +296,40 @@ function montarPestanas(): void {
   }
 }
 
-/** Marca una pestaña con un punto si lo nuevo ocurre donde no estás mirando */
+/** `panel` = 'progreso' | 'registro'; null cierra */
+export function abrirCajon(panel: string | null): void {
+  const cajon = $('#cajon');
+  cajon.hidden = panel === null;
+  if (panel) cajon.dataset.activo = panel;
+  for (const id of ['progreso', 'registro']) $('#col-' + id).hidden = id !== panel;
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-panel]')) {
+    const activo = b.dataset.panel === panel;
+    b.setAttribute(b.closest('.menu') ? 'aria-expanded' : 'aria-selected', String(activo));
+    if (activo) b.classList.remove('nuevo');
+  }
+}
+
+/** Marca la sección con un punto si lo nuevo ocurre donde no estás mirando */
 function avisarPestana(panel: string): void {
-  if ($('.columnas').dataset.activo !== panel) $(`.pestanas [data-panel="${panel}"]`).classList.add('nuevo');
+  const cajon = $('#cajon');
+  if (cajon.hidden || cajon.dataset.activo !== panel) $(`.menu [data-panel="${panel}"]`).classList.add('nuevo');
+}
+
+let subtituloHasta = 0;
+/** La última línea del registro se lee abajo, como un subtítulo, y se desvanece */
+function subtitular(texto: string, clase: string): void {
+  const el = $('#subtitulo');
+  el.textContent = texto;
+  el.className = 'subtitulo ver ' + clase;
+  const hasta = (subtituloHasta = performance.now() + 6000);
+  setTimeout(() => {
+    if (subtituloHasta === hasta) el.classList.remove('ver');
+  }, 6000);
 }
 
 export function log(texto: string, clase = ''): void {
   avisarPestana('registro');
+  subtitular(texto, clase);
   const ul = $('#log');
   const li = document.createElement('li');
   li.textContent = texto;
@@ -259,6 +386,7 @@ export function render(s: GameState): void {
     $('#noclip-info').textContent =
       `La pared aún es sólida · ${fmt(s.pasosTotales)} / ${fmt(CONFIG.noclip.pasosMin)} pasos`;
   }
+  renderPuerta(s);
   renderMapa(s);
   $('#tienda-wrap').hidden = s.fragmentosTotales === 0;
   for (const id of MEJORA_IDS) {
@@ -274,6 +402,36 @@ export function render(s: GameState): void {
   document.body.style.setProperty('--locura', locura.toFixed(3));
   document.body.classList.toggle('glitch', locura > 0);
   document.body.classList.toggle('panico', c <= CONFIG.cordura.umbralPanico);
+}
+
+// ---- Puerta al Nivel 1 y apagones del Nivel 0 ----
+
+let aOscuras = false;
+
+/** Pinta el apagón del Nivel 0: 'aviso' parpadea, 'oscuro' deja solo la puerta a la vista */
+export function mostrarApagon(fase: 'luz' | 'aviso' | 'oscuro'): void {
+  aOscuras = fase === 'oscuro';
+  document.body.classList.toggle('apagon-aviso', fase === 'aviso');
+  document.body.classList.toggle('apagon', aOscuras);
+}
+
+/** Lo que dice la puerta ahora mismo */
+export function textoPuerta(s: GameState): string {
+  const T = TEXTOS_PUERTA;
+  if (!puertaTeReconoce(s)) {
+    return aOscuras ? T.oscuraSinReconocer : T.cerrada[Math.min(s.noclips, T.cerrada.length - 1)];
+  }
+  return aOscuras ? T.abierta : T.conLuz;
+}
+
+function renderPuerta(s: GameState): void {
+  const visible = puertaVisible(s);
+  $('#puerta-wrap').hidden = !visible;
+  if (!visible) return;
+  const info = $('#puerta-info');
+  const texto = textoPuerta(s);
+  if (info.textContent !== texto) info.textContent = texto;
+  $('#btn-puerta').classList.toggle('lista', aOscuras && puertaTeReconoce(s));
 }
 
 let mapaPrevio = '';
@@ -319,4 +477,104 @@ export function efectosLocura(s: GameState): void {
     // El contador muestra un número falso durante un frame
     $('#pasos').textContent = fmt(s.pasos * (0.5 + Math.random() * 3));
   }
+}
+
+// ---- Sensación de juego: pasos, cámara y cinta VHS ----
+
+let avance = 0;
+let pie = 0;
+let avanceVisto = 0;
+let tramoEscrito = '';
+const PERIODO_PASILLO = 240; // = --periodo en style.css
+/** Llamar cada frame: el pasillo del Nivel 0 se acerca suave hacia donde ha llegado el jugador */
+export function animarPasillo(dt: number): void {
+  if (document.body.classList.contains('con-escena')) return;
+  avanceVisto += (avance - avanceVisto) * Math.min(1, dt * 7);
+  const z = (avanceVisto % PERIODO_PASILLO).toFixed(1);
+  if (z === tramoEscrito) return;
+  tramoEscrito = z;
+  $('#tramo').style.transform = `translateZ(${z}px)`;
+}
+/**
+ * Un paso dado: huella y "+N" donde se hizo clic (x, y en px; sin coordenadas, en el centro),
+ * balanceo de cámara y el pasillo avanza un poco.
+ */
+export function efectoPaso(texto: string, x?: number, y?: number): void {
+  const capa = $('#efectos');
+  x ??= innerWidth / 2 + (Math.random() - 0.5) * 60;
+  y ??= innerHeight * 0.55;
+  pie = 1 - pie;
+  const conEscena = document.body.classList.contains('con-escena');
+  if (capa.childElementCount < 40) {
+    // En el Nivel 0 se marca la huella en la moqueta; en un nivel con escena, el pie cae en un charco
+    const huella = document.createElement('i');
+    huella.className = conEscena ? 'onda' : 'huella' + (pie ? ' der' : '');
+    huella.style.left = x + (pie ? 10 : -10) + 'px';
+    huella.style.top = y + 'px';
+    const num = document.createElement('b');
+    num.className = 'flota';
+    num.textContent = texto;
+    num.style.left = x + 'px';
+    num.style.top = y + 'px';
+    capa.append(huella, num);
+    for (const el of [huella, num]) el.addEventListener('animationend', () => el.remove(), { once: true });
+  }
+  avance += 70;
+  if (conEscena && !document.body.classList.contains('escena-almacen')) avanzarEscena();
+  const escena = $('#escena');
+  escena.classList.remove('paso', 'paso-b');
+  void escena.offsetWidth;
+  escena.classList.add(pie ? 'paso' : 'paso-b');
+}
+
+let dolly = 1;
+/**
+ * En un nivel con imagen, cada paso acerca la cámara un poco hacia el fondo. Al llegar al límite,
+ * la cinta "salta" y la cámara vuelve atrás: como si alguien hubiera cortado la grabación.
+ */
+function avanzarEscena(): void {
+  const E = CONFIG.escenaPasos;
+  dolly += E.acercamiento;
+  if (dolly > E.maximo) {
+    dolly = 1;
+    golpeVHS(250);
+  }
+  $('#escena').style.setProperty('--dolly', dolly.toFixed(4));
+}
+
+/** Gotera suelta en un charco del suelo (solo en niveles con escena) */
+function gotear(): void {
+  const C = CONFIG.escenaPasos.goteo;
+  setTimeout(gotear, C.intervaloMs[0] + Math.random() * (C.intervaloMs[1] - C.intervaloMs[0]));
+  if (document.hidden || !document.body.classList.contains('con-escena')) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const capa = $('#efectos');
+  const onda = document.createElement('i');
+  onda.className = 'onda gota';
+  onda.style.left = 8 + Math.random() * 84 + '%';
+  onda.style.top = 62 + Math.random() * 30 + '%';
+  capa.append(onda);
+  onda.addEventListener('animationend', () => onda.remove(), { once: true });
+}
+setTimeout(gotear, 3000);
+
+/** Golpe de cinta: la imagen se descuadra y se tuerce un instante (sustos, apagones, cruces) */
+export function golpeVHS(ms = 450): void {
+  const body = document.body;
+  body.classList.remove('golpe');
+  void body.offsetWidth;
+  body.classList.add('golpe');
+  setTimeout(() => body.classList.remove('golpe'), ms);
+}
+
+const inicioCinta = performance.now();
+let segPrevio = -1;
+/** Contador de la cinta (tiempo de esta sesión). Con poca cordura, a veces salta */
+export function actualizarRec(s: GameState): void {
+  let seg = Math.floor((performance.now() - inicioCinta) / 1000);
+  if (seg === segPrevio) return;
+  segPrevio = seg;
+  if (s.cordura < CONFIG.cordura.umbralGlitch && Math.random() < 0.15) seg = Math.floor(Math.random() * 99999);
+  const dos = (n: number) => String(n).padStart(2, '0');
+  $('#rec-tiempo').textContent = `${Math.floor(seg / 3600)}:${dos(Math.floor(seg / 60) % 60)}:${dos(seg % 60)}`;
 }

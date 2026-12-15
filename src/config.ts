@@ -49,6 +49,28 @@ export const CONFIG = {
     divisor: 2_000,
   },
 
+  /**
+   * Puerta al Nivel 1: aparece en cada vuelta al llegar a `pasosAparece` (antes del No-clip).
+   * Solo se abre con `noclipsNecesarios` No-clips hechos y durante un apagón total.
+   */
+  puerta: {
+    pasosAparece: 15_000,
+    noclipsNecesarios: 3,
+    /**
+     * Apagones del Nivel 0 (que no tiene escena con focos): solo con la puerta a la vista y
+     * la cordura por debajo del umbral. El intervalo se acorta hasta la mitad con cordura 0.
+     */
+    apagon: {
+      umbralCordura: 20,
+      /** Segundos entre apagones: [mín, máx] */
+      intervaloS: [12, 30],
+      /** Duración de la oscuridad: [mín, máx] en ms */
+      duracionMs: [3500, 6000],
+      /** Parpadeo de aviso antes de quedar a oscuras */
+      avisoMs: 700,
+    },
+  },
+
   /** Mapa a medio dibujar: un hito se dibuja al llegar a esta fracción de sus pasos */
   mapa: {
     revelarAl: 0.5,
@@ -57,8 +79,34 @@ export const CONFIG = {
   /** Audio ambiental (Web Audio API). Volúmenes de 0 a 1. */
   audio: {
     archivos: {
-      musica: 'audio/nivel0-ambientacion.mp3',
       estatica: 'audio/nivel0-estatica.mp3',
+    },
+    /**
+     * Música de fondo de cada nivel. `volumen` iguala pistas grabadas a distinto nivel
+     * (se multiplica por musica.volumen). Un nivel sin entrada usa la del Nivel 0.
+     */
+    musicaPorNivel: {
+      0: { ruta: 'audio/nivel0-ambientacion.mp3', volumen: 1 },
+      1: { ruta: 'audio/nivel 1 - ambientacion - propuesta 1.mp3', volumen: 1.3 },
+    },
+    /** Al cambiar de nivel, la pista vieja se va y la nueva entra con este fundido (s) */
+    fundidoCambioS: 2.5,
+    /**
+     * Susto: un golpe de sonido único cuando la cordura cae por debajo de `umbral`.
+     * No se repite hasta que la cordura vuelve a subir por encima de `rearme`
+     * y han pasado `esperaMinS`. Solo suena en los niveles con archivo.
+     */
+    susto: {
+      archivos: {
+        1: 'audio/nivel 1 - jumpscare.mp3',
+      } as Partial<Record<number, string>>,
+      umbral: 10,
+      rearme: 30,
+      esperaMinS: 90,
+      volumen: 0.9,
+      /** La música baja a este factor mientras suena el susto, y vuelve con este fundido (s) */
+      musicaDurante: 0.15,
+      fundidoVuelta: 1.5,
     },
     /** Volumen general por defecto (el jugador lo cambia con el deslizador) */
     volumenGeneral: 0.8,
@@ -109,6 +157,114 @@ export const CONFIG = {
       duracionMaxS: 6,
       /** Constante de tiempo (s) del fundido al volver */
       fundidoVuelta: 0.25,
+    },
+    /** Apagón total de luces (ver CONFIG.luces): la música se corta y sube la estática */
+    apagon: {
+      /** Volumen de la estática mientras dura el apagón */
+      volumenEstatica: 0.55,
+      /** Constantes de tiempo (s): entrada de la estática, salida y vuelta de la música */
+      ataque: 0.04,
+      caida: 0.5,
+      fundidoVuelta: 0.6,
+    },
+  },
+
+  /**
+   * Escena de fondo de cada nivel: imagen normal, capa oscura y focos.
+   * Posición de cada foco en la imagen (0–1) y su tamaño aparente (s: 1 = cerca, 0.1 = fondo).
+   * `fija`: el director nunca la apaga sola (mantiene visible el punto de fuga).
+   * Un nivel sin entrada aquí usa el fondo de CSS (el Nivel 0).
+   */
+  niveles: {
+    1: {
+      nombre: 'NIVEL 1 · "ZONA HABITABLE"',
+      imagen: 'img/nivel1.jpg',
+      imagenOscura: 'img/nivel1-oscuro.jpg',
+      focos: [
+        { x: 0.504, y: 0.03, s: 1 },
+        { x: 0.06, y: 0.11, s: 1 },
+        { x: 0.91, y: 0.19, s: 1 },
+        { x: 0.252, y: 0.25, s: 0.75 },
+        { x: 0.805, y: 0.3, s: 0.6 },
+        { x: 0.357, y: 0.32, s: 0.45 },
+        { x: 0.411, y: 0.36, s: 0.3 },
+        { x: 0.723, y: 0.375, s: 0.3 },
+        { x: 0.448, y: 0.385, s: 0.18, fija: true },
+        { x: 0.578, y: 0.38, s: 0.15, fija: true },
+      ],
+    },
+  },
+
+  /**
+   * Nivel 1 como almacén 3D de CSS (almacen.ts), que avanza como el pasillo del Nivel 0.
+   * `activo: false` vuelve a la foto con focos (luces.ts + CONFIG.niveles[1]).
+   * Medidas en px del mundo 3D: x a los lados, y hacia abajo (ojo en 0), filas cada `separacion`.
+   */
+  almacen: {
+    activo: true,
+    filas: 10,
+    separacion: 450,
+    /** z de la fila más cercana (la cámara está en ~600) */
+    zCerca: 120,
+    sueloY: 230,
+    techoY: -330,
+    columnasX: [-1150, -400, 400, 1150],
+    tubosX: [-770, 0, 770],
+    /** Cuánto avanza cada paso y lo rápido que se llega (más = más brusco) */
+    pasoPx: 90,
+    suavizadoPaso: 7,
+  },
+
+  /** Niveles con imagen: cada paso acerca la cámara; al pasar de `maximo` la cinta salta y vuelve a 1 */
+  escenaPasos: {
+    acercamiento: 0.008,
+    maximo: 1.2,
+    /** Goteras en los charcos: una cada [mín, máx] ms */
+    goteo: { intervaloMs: [1800, 5000] },
+  },
+
+  /** Tiempos de las luces (en ms) y del director que las hace fallar según la cordura */
+  luces: {
+    /** Parpadeo previo a apagarse / encenderse: [mín, máx] */
+    apagarMs: [200, 500],
+    encenderMs: [400, 1300],
+    /** Cada cuánto cambia de intensidad un foco mientras parpadea */
+    cambioParpadeoMs: [30, 140],
+    /** Suavizado por frame hacia apagado / encendido (los fluorescentes cambian casi de golpe) */
+    suavizadoApagar: 0.5,
+    suavizadoEncender: 0.35,
+    director: {
+      /** Tiempo entre decisiones: [mín, máx] × factor (factorMin con cordura 0, factorMax con 100) */
+      intervaloMs: [1500, 5500],
+      factorMin: 0.4,
+      factorMax: 2,
+      /** Focos apagados objetivo = (1 − cordura)^exponente × focos no fijos */
+      exponente: 1.4,
+      /** Probabilidad de un parpadeo suelto: base + extra × (1 − cordura) */
+      probParpadeo: 0.25,
+      probParpadeoExtra: 0.6,
+      parpadeoMs: [150, 850],
+    },
+    apagon: {
+      /** Por debajo de esta cordura el director puede provocar un apagón total */
+      umbralCordura: 20,
+      /** Probabilidad en cada decisión con cordura 0 (escala hasta 0 en el umbral) */
+      probConCordura0: 0.1,
+      /** Parpadeo antes de quedar todo a oscuras */
+      apagarMs: [80, 330],
+      /** Las luces vuelven de atrás hacia delante, una cada escalonMs */
+      volverTrasMs: 2600,
+      escalonMs: 280,
+      /** El director descansa este tiempo tras un apagón */
+      pausaDirectorMs: 6000,
+    },
+    fondo: {
+      /** Brillo de la escena (1 = la imagen tal cual). Es la vista principal: el HUD va encima */
+      brillo: 0.9,
+      desenfoquePx: 0,
+      /** Al entrar al nivel, la escena se ve sin HUD este tiempo */
+      introMs: 2500,
+      transicionMs: 1500,
     },
   },
 

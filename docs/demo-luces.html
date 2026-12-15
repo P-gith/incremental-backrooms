@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nivel 1: luces</title>
+<meta name="claude:search" content="Demo interactiva de iluminación para un juego incremental de terror: un almacén de concreto con niebla donde los focos fluorescentes parpadean, se apagan por zonas o en un apagón total. Un control de cordura hace que la oscuridad avance. Escena oscura y fría en gris y verde azulado.">
+<style>
+:root{color-scheme:dark;--bg:#0d1011;--ink:#dfe5e3;--mute:#8d9a97;--acc:#e9c46a;--line:#253033}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.escena{position:relative;width:100%;max-width:1344px;margin:0 auto;aspect-ratio:16/9;background:#000;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+.escena::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 55%,rgba(0,0,0,.55))}
+.titulo{position:absolute;left:16px;bottom:12px;margin:0;font-size:clamp(20px,4vw,34px);line-height:1.05;color:#f3f1e6;text-shadow:0 2px 12px #000}
+.titulo small{display:block;font-size:14px;color:var(--mute);font-weight:400}
+</style>
+<div class="escena">
+  <canvas id="cv" width="1344" height="756"></canvas>
+  <h1 class="titulo">Nivel 1: zona habitable<small>Demo de luces: tócalas o usa los controles</small></h1>
+</div>
+
+<style>
+.panel{max-width:1000px;margin:0 auto;padding:20px 16px 40px;display:grid;gap:18px}
+.botones{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:#161c1e;color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.primario{background:var(--acc);color:#1b1608;border-color:var(--acc);font-weight:600}
+.cordura{display:grid;gap:6px}
+.cordura label{display:flex;justify-content:space-between;font-size:15px}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.nota{color:var(--mute);font-size:14px;margin:0}
+.estado{display:flex;flex-wrap:wrap;gap:6px}
+.estado span{width:28px;height:10px;border-radius:2px;background:#f3f1e6;transition:background .1s}
+.estado span.off{background:#2a3134}.estado span.fl{background:var(--acc)}
+</style>
+<section class="panel">
+  <div class="botones">
+    <button id="b-parp" class="primario">Parpadeo</button>
+    <button id="b-sec">Apagar sección</button>
+    <button id="b-apagon">Apagón total</button>
+    <button id="b-rest">Encender todo</button>
+  </div>
+  <div class="cordura">
+    <label for="cord"><span>Cordura</span><b id="cord-n">100%</b></label>
+    <input id="cord" type="range" min="0" max="100" value="100">
+    <p class="nota">Con cordura alta casi nunca pasa nada. Bájala y los focos empiezan a fallar solos; cerca de 0 solo queda iluminado el pasillo del fondo.</p>
+  </div>
+  <div>
+    <p class="nota" style="margin-bottom:6px">Estado de cada foco (blanco encendido, amarillo parpadeando, gris apagado)</p>
+    <div class="estado" id="estado"></div>
+  </div>
+</section>
+
+<script>
+{
+// Posición de cada foco en la imagen (0–1) y su tamaño aparente (s: 1 = cerca, 0.1 = fondo)
+// fija: nunca se apaga sola (mantiene visible el punto de fuga)
+const LUCES = [
+  {x:.504,y:.03,s:1},{x:.06,y:.11,s:1},{x:.91,y:.19,s:1},
+  {x:.252,y:.25,s:.75},{x:.805,y:.30,s:.6},{x:.357,y:.32,s:.45},
+  {x:.411,y:.36,s:.3},{x:.723,y:.375,s:.3},
+  {x:.448,y:.385,s:.18,fija:1},{x:.578,y:.38,s:.15,fija:1}
+].map(l=>({...l,osc:0,modo:'on',hasta:0,sig:0,luego:'on'}));
+
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const W=cv.width,H=cv.height;
+const mk=document.createElement('canvas');mk.width=W;mk.height=H;const m=mk.getContext('2d');
+const cargar=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=src});
+let lit,dark,cordura=100;
+
+// ---- Acciones sobre un foco ----
+const ahora=()=>performance.now();
+function parpadear(l,ms,luego){l.modo='flicker';l.hasta=ahora()+ms;l.luego=luego;l.sig=0}
+const apagar=l=>parpadear(l,200+Math.random()*300,'off');
+const encender=l=>parpadear(l,400+Math.random()*900,'on');
+
+// ---- Actualización por frame ----
+function actualizar(t){
+  for(const l of LUCES){
+    if(l.modo==='flicker'){
+      if(t>=l.hasta){l.modo=l.luego}
+      else if(t>=l.sig){l.osc=Math.random()<.55?1:Math.random()*.3;l.sig=t+30+Math.random()*110;continue}
+      else continue;
+    }
+    const obj=l.modo==='off'?1:0;
+    l.osc+=(obj-l.osc)*(l.modo==='off'?.5:.35); // los fluorescentes cambian casi de golpe
+  }
+}
+
+function dibujar(){
+  ctx.drawImage(lit,0,0,W,H);
+  m.globalCompositeOperation='source-over';
+  m.clearRect(0,0,W,H);
+  for(const l of LUCES){
+    if(l.osc<.01)continue;
+    // zona que ilumina el foco: desde el techo hasta su charco en el suelo
+    const cx=l.x*W, cy=(l.y+.08+.22*l.s)*H, rx=(.06+.13*l.s)*W, ry=(.12+.3*l.s)*H;
+    m.save();m.translate(cx,cy);m.scale(rx,ry);
+    const g=m.createRadialGradient(0,0,0,0,0,1);
+    g.addColorStop(0,`rgba(0,0,0,${l.osc})`);g.addColorStop(.55,`rgba(0,0,0,${l.osc*.75})`);g.addColorStop(1,'rgba(0,0,0,0)');
+    m.fillStyle=g;m.beginPath();m.arc(0,0,1,0,Math.PI*2);m.fill();m.restore();
+  }
+  m.globalCompositeOperation='source-in';
+  m.drawImage(dark,0,0,W,H);
+  ctx.drawImage(mk,0,0);
+}
+
+// ---- Director: decide fallos según la cordura ----
+let proximo=0;
+function director(t){
+  if(t<proximo)return;
+  const c=cordura/100;
+  proximo=t+(1500+Math.random()*4000)*(.4+c*1.6);
+  const libres=LUCES.filter(l=>!l.fija);
+  const apagadas=libres.filter(l=>l.modo==='off');
+  const objetivo=Math.round((1-c)**1.4*libres.length);
+  const enc=libres.filter(l=>l.modo==='on');
+  if(apagadas.length<objetivo&&enc.length) apagar(enc[Math.random()*enc.length|0]);
+  else if(apagadas.length>objetivo) encender(apagadas[Math.random()*apagadas.length|0]);
+  else if(Math.random()<.25+(1-c)*.6){
+    const l=LUCES[Math.random()*LUCES.length|0];
+    if(l.modo==='on')parpadear(l,150+Math.random()*700,'on');
+  }
+}
+
+// ---- UI ----
+const est=document.getElementById('estado');
+est.innerHTML=LUCES.map(()=>'<span></span>').join('');
+const marcas=[...est.children];
+function pintarEstado(){
+  LUCES.forEach((l,i)=>{marcas[i].className=l.modo==='flicker'?'fl':l.modo==='off'?'off':''});
+}
+
+function apagon(){
+  LUCES.forEach(l=>parpadear(l,80+Math.random()*250,'off'));
+  // vuelven de atrás hacia delante
+  [...LUCES].sort((a,b)=>a.s-b.s).forEach((l,i)=>setTimeout(()=>encender(l),2600+i*280));
+  proximo=ahora()+6000;
+}
+document.getElementById('b-parp').onclick=()=>{
+  const enc=LUCES.filter(l=>l.modo==='on');
+  for(let k=0;k<2&&enc.length;k++){const l=enc.splice(Math.random()*enc.length|0,1)[0];parpadear(l,500+Math.random()*900,'on')}
+};
+document.getElementById('b-sec').onclick=()=>{
+  // apaga el grupo izquierdo medio, en cadena
+  [1,3,5,6].forEach((i,k)=>setTimeout(()=>apagar(LUCES[i]),k*220));
+  proximo=ahora()+5000;
+};
+document.getElementById('b-apagon').onclick=apagon;
+document.getElementById('b-rest').onclick=()=>{LUCES.forEach((l,i)=>setTimeout(()=>encender(l),i*120));proximo=ahora()+4000};
+const cord=document.getElementById('cord'),cordN=document.getElementById('cord-n');
+cord.oninput=()=>{cordura=+cord.value;cordN.textContent=cordura+'%';proximo=0};
+
+// Tocar la escena: el foco más cercano al toque se apaga o se enciende
+cv.addEventListener('click',e=>{
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  let mejor=null,dmin=1e9;
+  for(const l of LUCES){const d=(l.x-x)**2+((l.y+.1*l.s)-y)**2;if(d<dmin){dmin=d;mejor=l}}
+  if(mejor)(mejor.modo==='off'?encender:apagar)(mejor);
+  proximo=ahora()+4000;
+});
+
+const reducido=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function frame(t){actualizar(t);if(!reducido)director(t);dibujar();pintarEstado();requestAnimationFrame(frame)}
+Promise.all([cargar('../public/img/nivel1.jpg'),cargar('../public/img/nivel1-oscuro.jpg')]).then(([a,b])=>{lit=a;dark=b;requestAnimationFrame(frame)});
+}
+</script>
+</body>
+</html>

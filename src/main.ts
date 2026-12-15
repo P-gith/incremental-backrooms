@@ -1,5 +1,6 @@
 import './style.css';
-import { actualizarAudio, aplicarAjustes, iniciarAudio, pausarAudio } from './audio';
+import { actualizarAudio, alSonarSusto, apagonAudio, aplicarAjustes, iniciarAudio, musicaNivel, pausarAudio, sustoAudio } from './audio';
+import { ApagonNivel0 } from './apagon';
 import { CONFIG } from './config';
 import { fmt, fmtTiempo } from './format';
 import {
@@ -8,16 +9,39 @@ import {
   comprarMejora,
   comprarVagabundo,
   comprarZapatos,
+  cruzarPuerta,
   fragmentosPorNoclip,
   hacerNoclip,
+  pasosPorClic,
   progresoOffline,
+  puedeAbrirPuerta,
+  puertaVisible,
   revisarMapa,
   tick,
 } from './game';
+import { Almacen } from './almacen';
+import { crearIluminacion, type Iluminacion } from './luces';
 import { borrar, cargar, cargarAjustes, guardar, guardarAjustes } from './save';
 import { MEJORA_IDS } from './state';
-import { EVENTOS, TEXTOS_MEJORAS } from './story';
-import { agregarNota, animarNoclip, efectosLocura, log, montarUI, preguntar, render } from './ui';
+import { EVENTOS, TEXTOS_MEJORAS, TEXTOS_PUERTA } from './story';
+import {
+  actualizarRec,
+  animarPasillo,
+  agregarNota,
+  animarNoclip,
+  canvasEscena,
+  contenedorAlmacen,
+  efectoPaso,
+  efectosLocura,
+  golpeVHS,
+  log,
+  montarUI,
+  mostrarApagon,
+  mostrarEscena,
+  ocultarEscena,
+  preguntar,
+  render,
+} from './ui';
 
 const state = cargar();
 montarUI(document.querySelector<HTMLDivElement>('#app')!);
@@ -58,9 +82,27 @@ const on = (id: string, fn: () => void) =>
     render(state);
   });
 
-on('btn-caminar', () => {
+/** Caminar: con el botón o haciendo clic en la escena (x, y = dónde se hizo clic) */
+function darPaso(x?: number, y?: number): void {
   iniciarAudio(); // los navegadores solo dejan sonar audio tras un gesto del jugador
+  if (pausado) return;
+  efectoPaso('+' + fmt(pasosPorClic(state)), x, y);
+  iluminacion?.darPaso?.();
   if (caminar(state) && state.vistos.includes('agua1')) log('Otra botella de agua de almendra.');
+  revisarEventos();
+  render(state);
+}
+document.getElementById('btn-caminar')!.addEventListener('click', (e) => {
+  // Con teclado (Enter/Espacio) el clic no trae coordenadas: el efecto sale en el centro
+  if (e.detail === 0) darPaso();
+  else darPaso(e.clientX, e.clientY);
+});
+// Toda la escena es el botón de caminar: los clics que no caen en un control del HUD
+document.addEventListener('click', (e) => {
+  const t = e.target as HTMLElement;
+  if (t.closest('button, input, a, .cajon, .dialogo, .debug, .velo')) return;
+  if (!document.getElementById('dialogo')!.hidden) return;
+  darPaso(e.clientX, e.clientY);
 });
 on('btn-agua', () => {
   if (beberAgua(state)) log('El sabor dulce te calma. El zumbido se aleja un poco.');
@@ -91,6 +133,8 @@ on('btn-noclip', async () => {
   );
   if (!ok || fragmentosPorNoclip(state) <= 0) return;
   pausado = true;
+  apagon0.terminar();
+  golpeVHS(1200);
   await animarNoclip(() => {
     hacerNoclip(state);
     document.getElementById('log')!.replaceChildren();
@@ -102,6 +146,41 @@ on('btn-noclip', async () => {
   revisarEventos();
   render(state);
 });
+// ---- Puerta al Nivel 1 ----
+/** Apagones del vestíbulo: solo con la puerta a la vista y la cordura baja */
+const apagon0 = new ApagonNivel0();
+apagon0.alCambiar = (fase) => {
+  mostrarApagon(fase);
+  apagonAudio(fase === 'oscuro');
+  if (fase !== 'luz') golpeVHS(fase === 'oscuro' ? 600 : 300);
+  if (fase === 'oscuro') log(TEXTOS_PUERTA.apagon);
+};
+let golpe = 0;
+on('btn-puerta', async () => {
+  if (pausado || !puertaVisible(state)) return;
+  if (!puedeAbrirPuerta(state, apagon0.aOscuras)) {
+    log(TEXTOS_PUERTA.golpes[golpe++ % TEXTOS_PUERTA.golpes.length]);
+    return;
+  }
+  pausado = true;
+  apagon0.terminar();
+  golpeVHS(1200);
+  await animarNoclip(
+    () => {
+      cruzarPuerta(state);
+      guardar(state);
+      render(state);
+    },
+    TEXTOS_PUERTA.cruce,
+    // La escena del Nivel 1 se monta con el velo aún puesto, para que no asome el vestíbulo
+    () => entrarEscena(1),
+  );
+  pausado = false;
+  ultimo = performance.now();
+  revisarEventos();
+  render(state);
+});
+
 // Confirmación en dos toques (confirm() no funciona en todos los navegadores embebidos)
 let resetArmado = false;
 on('btn-reset', () => {
@@ -118,6 +197,9 @@ on('btn-reset', () => {
   borrar();
   location.reload();
 });
+
+// El susto del Nivel 1 también se ve: la cinta da un golpe
+alSonarSusto(() => golpeVHS(900));
 
 // ---- Sonido ----
 const ajustes = cargarAjustes();
@@ -142,13 +224,102 @@ volumen.addEventListener('input', () => {
 volumen.addEventListener('change', () => guardarAjustes(ajustes));
 mostrarAjustes();
 
+// ---- Escena de fondo e iluminación de cada nivel ----
+type NivelConEscena = keyof typeof CONFIG.niveles;
+/** Lo que hace falta de una escena con luces: la foto con focos (luces.ts) o el almacén 3D */
+type EscenaConLuces = Pick<
+  Iluminacion,
+  'alCambiarApagon' | 'encenderTodo' | 'actualizar' | 'apagon' | 'parpadear' | 'cantidad' | 'estados'
+> & { darPaso?: () => void };
+let iluminacion: EscenaConLuces | null = null;
+/** Evita que una carga lenta pise a otra más reciente */
+let escenaPedida = 0;
+
+/**
+ * Monta la escena del nivel de fondo. Con `intro`, se ve nítida unos segundos antes de pasar
+ * detrás de la interfaz. Se resuelve en cuanto la escena está montada (sin esperar a la intro).
+ */
+async function entrarEscena(nivel: NivelConEscena, intro = true): Promise<void> {
+  const def = CONFIG.niveles[nivel];
+  const pedida = ++escenaPedida;
+  salirEscena();
+  escenaPedida = pedida;
+  try {
+    const procedural = nivel === 1 && CONFIG.almacen.activo;
+    document.body.classList.toggle('escena-almacen', procedural);
+    const ilu: EscenaConLuces = procedural
+      ? new Almacen(contenedorAlmacen())
+      : await crearIluminacion(canvasEscena(), def);
+    if (pedida !== escenaPedida) return;
+    ilu.alCambiarApagon = (activo) => {
+      apagonAudio(activo);
+      document.body.classList.toggle('escena-oscura', activo);
+      if (activo) golpeVHS(600);
+    };
+    ilu.encenderTodo();
+    ilu.actualizar(state.cordura);
+    iluminacion = ilu;
+    void mostrarEscena(def.nombre, intro);
+  } catch (e) {
+    console.warn('[luces] No se pudo montar la escena; el juego sigue con el fondo normal.', e);
+  }
+}
+
+function salirEscena(): void {
+  escenaPedida++;
+  iluminacion = null;
+  apagonAudio(false);
+  document.body.classList.remove('escena-oscura', 'escena-almacen');
+  ocultarEscena();
+}
+
 // ---- Depuración (solo en npm run dev; no llega al juego publicado) ----
 if (import.meta.env.DEV) {
+  const conLuces = (fn: (ilu: EscenaConLuces) => void) => () => {
+    if (iluminacion) fn(iluminacion);
+  };
   void import('./debug').then(({ montarDebug }) =>
-    montarDebug(state, () => {
-      revisarEventos();
-      render(state);
-    }),
+    montarDebug(
+      state,
+      () => {
+        revisarEventos();
+        render(state);
+      },
+      [
+        {
+          texto: 'Probar escena Nivel 1',
+          fn: () => {
+            state.nivel = 1;
+            void entrarEscena(1);
+          },
+        },
+        {
+          texto: 'Volver al Nivel 0',
+          fn: () => {
+            state.nivel = 0;
+            salirEscena();
+          },
+        },
+        { texto: 'Puerta: apagón ya', fn: () => apagon0.empezar() },
+        { texto: 'Puerta: fin del apagón', fn: () => apagon0.terminar() },
+        { texto: 'Luces: apagón', fn: conLuces((ilu) => ilu.apagon()) },
+        {
+          texto: 'Luces: parpadeo',
+          fn: conLuces((ilu) => {
+            for (let k = 0; k < 2; k++) ilu.parpadear(Math.floor(Math.random() * ilu.cantidad), 500 + Math.random() * 900);
+          }),
+        },
+        { texto: 'Luces: encender todo', fn: conLuces((ilu) => ilu.encenderTodo()) },
+        { texto: 'Audio: susto ya', fn: () => void sustoAudio(true) },
+      ],
+      () =>
+        [
+          `Nivel ${state.nivel} · No-clips ${state.noclips} · Puerta ${puertaVisible(state) ? 'a la vista' : 'oculta'} · Apagón N0: ${apagon0.fase}`,
+          iluminacion ? `Luces: ${iluminacion.estados().map((m) => (m === 'on' ? '●' : m === 'off' ? '○' : '◐')).join('')}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+    ),
   );
 }
 
@@ -161,7 +332,13 @@ function frame(ahora: number) {
   revisarEventos();
   render(state);
   efectosLocura(state);
+  actualizarRec(state);
+  animarPasillo(dt);
+  musicaNivel(state.nivel);
   actualizarAudio(state.cordura, ahora);
+  iluminacion?.actualizar(state.cordura);
+  // Sin escena con focos (Nivel 0), los apagones los lleva apagon0
+  apagon0.actualizar(ahora, state.cordura, !pausado && !iluminacion && puertaVisible(state));
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -172,6 +349,9 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) guardar(state);
   pausarAudio(document.hidden);
 });
+
+// Partida guardada en el Nivel 1: la escena vuelve sin la intro
+if (state.nivel >= 1) void entrarEscena(1, false);
 
 revisarEventos();
 render(state);
