@@ -20,17 +20,18 @@ import {
   tick,
 } from './game';
 import { Almacen } from './almacen';
+import { Pasillo } from './pasillo';
 import { crearIluminacion, type Iluminacion } from './luces';
 import { borrar, cargar, cargarAjustes, guardar, guardarAjustes } from './save';
 import { MEJORA_IDS } from './state';
 import { EVENTOS, TEXTOS_MEJORAS, TEXTOS_PUERTA } from './story';
 import {
   actualizarRec,
-  animarPasillo,
   agregarNota,
   animarNoclip,
   canvasEscena,
-  contenedorAlmacen,
+  lienzoAlmacen,
+  lienzoPasillo,
   efectoPaso,
   efectosLocura,
   golpeVHS,
@@ -45,6 +46,8 @@ import {
 
 const state = cargar();
 montarUI(document.querySelector<HTMLDivElement>('#app')!);
+/** Pasillo del Nivel 0 (canvas). Se dibuja mientras no haya otra escena montada */
+const pasillo = new Pasillo(lienzoPasillo());
 
 // Notas ya encontradas en partidas anteriores
 for (const ev of EVENTOS) {
@@ -87,7 +90,8 @@ function darPaso(x?: number, y?: number): void {
   iniciarAudio(); // los navegadores solo dejan sonar audio tras un gesto del jugador
   if (pausado) return;
   efectoPaso('+' + fmt(pasosPorClic(state)), x, y);
-  iluminacion?.darPaso?.();
+  if (iluminacion) iluminacion.darPaso?.();
+  else pasillo.darPaso();
   if (caminar(state) && state.vistos.includes('agua1')) log('Otra botella de agua de almendra.');
   revisarEventos();
   render(state);
@@ -248,7 +252,7 @@ async function entrarEscena(nivel: NivelConEscena, intro = true): Promise<void> 
     const procedural = nivel === 1 && CONFIG.almacen.activo;
     document.body.classList.toggle('escena-almacen', procedural);
     const ilu: EscenaConLuces = procedural
-      ? new Almacen(contenedorAlmacen())
+      ? new Almacen(lienzoAlmacen())
       : await crearIluminacion(canvasEscena(), def);
     if (pedida !== escenaPedida) return;
     ilu.alCambiarApagon = (activo) => {
@@ -333,10 +337,10 @@ function frame(ahora: number) {
   render(state);
   efectosLocura(state);
   actualizarRec(state);
-  animarPasillo(dt);
   musicaNivel(state.nivel);
   actualizarAudio(state.cordura, ahora);
-  iluminacion?.actualizar(state.cordura);
+  if (iluminacion) iluminacion.actualizar(state.cordura);
+  else pasillo.actualizar(state.cordura);
   // Sin escena con focos (Nivel 0), los apagones los lleva apagon0
   apagon0.actualizar(ahora, state.cordura, !pausado && !iluminacion && puertaVisible(state));
   requestAnimationFrame(frame);

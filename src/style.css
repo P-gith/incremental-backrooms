@@ -57,8 +57,8 @@ button:disabled { opacity: 0.45; cursor: default; }
    ESCENA (capa 0): el pasillo de CSS del Nivel 0, o el canvas de luces.ts
    ========================================================= */
 .escena { position: fixed; inset: 0; overflow: hidden; background: #050606; z-index: 0; }
-.escena canvas { display: none; width: 100%; height: 100%; object-fit: cover; }
-body.con-escena .escena canvas { display: block; }
+.escena canvas.foto { display: none; width: 100%; height: 100%; object-fit: cover; }
+body.con-escena .escena canvas.foto { display: block; }
 body.con-escena .pasillo { display: none; }
 
 /* Viñeteado y bandas oscuras arriba y abajo: el HUD se lee sobre cualquier imagen.
@@ -79,97 +79,9 @@ body.con-escena .pasillo { display: none; }
 @keyframes paso-a { 40% { transform: translate(-2px, 5px) rotate(-0.25deg) scale(1.012); } }
 @keyframes paso-b { 40% { transform: translate(2px, 5px) rotate(0.25deg) scale(1.012); } }
 
-/* ---- Pasillo del Nivel 0, hecho con planos 3D ----
-   Rendimiento: los planos se pintan UNA vez. Al caminar se mueve el grupo .tramo con transform
-   (solo composición, sin repintar), y se recoloca cada --periodo px: todas las texturas repiten
-   con un periodo que divide a --periodo, así que el salto no se ve. Sin filter en nada 3D. */
-.pasillo {
-  --fondo: 2400px;
-  --periodo: 240px;
-  position: absolute;
-  inset: 0;
-  perspective: 520px;
-  perspective-origin: 50% 44%;
-  contain: strict;
-}
-.tunel {
-  position: absolute;
-  left: 50%;
-  top: 44%;
-  width: max(100vw, 120vh);
-  height: max(100vh, 62vw);
-  transform: translate(-50%, -44%);
-  transform-style: preserve-3d;
-}
-.tramo { position: absolute; inset: 0; transform-style: preserve-3d; }
-
-.plano { position: absolute; backface-visibility: visible; }
-
-.suelo {
-  left: 0;
-  top: 100%;
-  width: 100%;
-  height: calc(var(--fondo) + var(--periodo));
-  transform-origin: top center;
-  transform: rotateX(-90deg);
-  background:
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.06) 0 3px, transparent 3px 12px),
-    repeating-linear-gradient(90deg, rgba(255, 240, 170, 0.04) 0 2px, transparent 2px 7px),
-    linear-gradient(#8d7c35, #8d7c35);
-}
-
-.techo {
-  left: 0;
-  bottom: 100%;
-  width: 100%;
-  height: calc(var(--fondo) + var(--periodo));
-  transform-origin: bottom center;
-  transform: rotateX(90deg);
-  background:
-    repeating-linear-gradient(90deg, rgba(60, 52, 20, 0.35) 0 3px, transparent 3px 120px),
-    repeating-linear-gradient(0deg, rgba(60, 52, 20, 0.35) 0 3px, transparent 3px 120px),
-    linear-gradient(#d6cc9a, #d6cc9a);
-}
-
-/* Fluorescentes: una franja de paneles a lo largo del techo (periodo 240) */
-.tubos {
-  left: 43%;
-  bottom: 100%;
-  width: 14%;
-  height: calc(var(--fondo) + var(--periodo));
-  transform-origin: bottom center;
-  transform: translateY(3px) rotateX(90deg);
-  background: repeating-linear-gradient(0deg, transparent 0 85px, #fffbe6 85px 155px, transparent 155px 240px);
-  animation: zumbido 7s infinite;
-}
-
-.pared {
-  top: 0;
-  width: calc(var(--fondo) + var(--periodo));
-  height: 100%;
-  background:
-    linear-gradient(180deg, transparent 0 90%, #5b4f1d 90% 92%, #6e6026 92%),
-    repeating-linear-gradient(90deg, rgba(90, 76, 20, 0.16) 0 5px, transparent 5px 22px, rgba(255, 245, 190, 0.1) 22px 25px, transparent 25px 48px),
-    linear-gradient(180deg, #d9c66c, #c2ad4f);
-}
-.pared.izq { right: 100%; transform-origin: right center; transform: rotateY(-90deg); }
-.pared.der { left: 100%; transform-origin: left center; transform: rotateY(90deg); }
-
-.fondo {
-  inset: 0;
-  transform: translateZ(calc(var(--fondo) * -1));
-  background: radial-gradient(ellipse at 50% 50%, #2a2310, #0d0a03 70%);
-}
-
-/* Niebla hacia el fondo: planos quietos (fuera de .tramo) pegados a suelo, techo y paredes.
-   Se pintan una vez y no se mueven al caminar, así la niebla siempre está a la misma distancia */
-.plano.nb { background: none; animation: none; }
-.suelo.nb { transform: translateY(-1px) rotateX(-90deg); background: linear-gradient(180deg, transparent 0, rgba(28, 22, 6, 0.6) 45%, #0d0a03 100%); }
-.techo.nb { transform: translateY(5px) rotateX(90deg); background: linear-gradient(0deg, transparent 0, rgba(40, 34, 12, 0.55) 45%, #0d0a03 100%); }
-.pared.izq.nb { transform: translateX(1px) rotateY(-90deg); background: linear-gradient(90deg, #0d0a03 0, rgba(28, 22, 6, 0.55) 55%, transparent 100%); }
-.pared.der.nb { transform: translateX(-1px) rotateY(90deg); background: linear-gradient(270deg, #0d0a03 0, rgba(28, 22, 6, 0.55) 55%, transparent 100%); }
-.nb { height: var(--fondo); }
-.pared.nb { width: var(--fondo); height: 100%; }
+/* ---- Pasillo del Nivel 0: lo dibuja pasillo.ts en un canvas (ver lienzo.ts) ---- */
+.pasillo { position: absolute; inset: 0; }
+.pasillo canvas, canvas.almacen { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* Apagón: una capa negra encima (un filter sobre la escena 3D obligaría a repintarla entera) */
 .pasillo::before {
@@ -547,7 +459,6 @@ h2 small { font-size: inherit; opacity: 0.6; letter-spacing: 0.05em; text-transf
   position: absolute;
   inset: 0;
   background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
-  mix-blend-mode: multiply;
 }
 /* Tinte de cinta vieja */
 .vhs::after {
@@ -560,7 +471,7 @@ h2 small { font-size: inherit; opacity: 0.6; letter-spacing: 0.05em; text-transf
 /* Grano: más con menos cordura */
 .vhs-ruido {
   position: absolute;
-  inset: -50%;
+  inset: -20%;
   opacity: calc(0.07 + var(--locura) * 0.22);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   animation: grano 0.5s steps(5) infinite;
@@ -608,7 +519,7 @@ body.glitch .hud {
 }
 /* Sin filter sobre .escena: rasterizaría toda la escena 3D en cada frame. La locura se ve en el viñeteado y el grano */
 body.glitch h1 { text-shadow: var(--sombra-hud), calc(2px + var(--locura) * 5px) 0 rgba(255, 0, 60, 0.6), calc(-2px - var(--locura) * 5px) 0 rgba(0, 200, 255, 0.5); }
-body.glitch .luz, body.glitch .tubos { animation-duration: calc(7s - var(--locura) * 6s); }
+body.glitch .luz { animation-duration: calc(7s - var(--locura) * 6s); }
 @keyframes temblor {
   0%, 94%, 100% { transform: translate(0); }
   95% { transform: translate(calc(var(--locura) * 3px), calc(var(--locura) * -2px)); }
@@ -688,18 +599,18 @@ body.atravesando .escena, body.atravesando .hud { animation: atravesar 1.4s ease
 #dialogo-si { background: var(--texto); color: var(--luz); }
 
 /* ---- Escena de un nivel con focos (luces.ts). Valores --escena-* de CONFIG.luces.fondo ---- */
-.escena canvas {
+.escena canvas.foto {
   filter: brightness(var(--escena-brillo, 0.9)) blur(var(--escena-blur, 0px));
   transition: filter var(--escena-transicion, 1.5s) ease-in-out;
 }
-body.intro .escena canvas { filter: none; }
+body.intro .escena canvas.foto { filter: none; }
 /* Al entrar al nivel: el HUD se esfuma rápido y vuelve despacio */
 body.intro .hud { opacity: 0; pointer-events: none; transition-duration: 0.3s; }
 body.intro .hud * { pointer-events: none; }
 
 /* ---- Nivel con imagen: la cámara avanza, niebla, charcos ---- */
 .escena { --dolly: 1; }
-body.con-escena .escena canvas {
+body.con-escena .escena canvas.foto {
   /* Punto de fuga de la imagen: cada paso acerca la cámara hacia ahí */
   transform: scale(var(--dolly));
   transform-origin: 57% 47%;
@@ -717,7 +628,6 @@ body.con-escena .niebla { display: block; }
   top: 40%;
   border-radius: 50%;
   background: radial-gradient(ellipse at 50% 50%, rgba(190, 200, 200, 0.16), transparent 65%);
-  filter: blur(18px);
   opacity: calc(0.7 + var(--locura) * 0.6);
   animation: deriva 38s ease-in-out infinite alternate;
   transition: opacity 0.4s;
@@ -751,71 +661,14 @@ body.con-escena .tarjeta:hover:not(:disabled) { background: linear-gradient(180d
 body.con-escena .botella { background: linear-gradient(180deg, #eef0ea, #cfd3c9); }
 body.con-escena .vhs::after { background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 25, 30, 0.45)); }
 
-/* ---- Nivel 1: almacén 3D (almacen.ts). Cada tubo se apaga del todo ---- */
-.almacen { display: none; position: absolute; inset: 0; perspective: 600px; perspective-origin: 50% 45%; --amb: 1; }
-body.escena-almacen .almacen { display: block; }
-body.escena-almacen .escena canvas { display: none !important; }
-/* Un filter sobre el contenedor obliga a rasterizar toda la escena 3D en cada frame: en el almacén, no */
-.almacen { contain: strict; }
-.a-mundo { position: absolute; left: 50%; top: 45%; width: 0; height: 0; transform-style: preserve-3d; }
-.a-fila { position: absolute; left: 0; top: 0; transform-style: preserve-3d; --vis: 1; --lf: 1; --l0: 1; --l1: 1; --l2: 1; }
-.a-mundo i { position: absolute; left: 0; top: 0; display: block; }
-
-/* Suelo y techo: fondo plano 2D (sin planos 3D gigantes, que hacían parpadear la pantalla en algunas GPU).
-   El movimiento lo dan las columnas, los tubos y los charcos. --amb oscurece todo al apagarse las luces */
-.almacen {
-  background:
-    linear-gradient(180deg, #0d0f0f 0, #151817 30%, #050606 45%, #0a0c0b 52%, #141716 80%, #1a1d1c 100%);
-}
-.almacen::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: #020303; opacity: calc(0.9 - var(--amb) * 0.9); }
-
-/* Columnas: cara frontal y cara que mira al centro; reciben la luz de su fila */
-.a-col, .a-col-lado {
-  width: 80px;
-  height: calc(var(--suelo-y) - var(--techo-y));
-  background:
-    linear-gradient(180deg, transparent 0 78%, rgba(0, 0, 0, 0.35) 92%),
-    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0 3px, transparent 3px 17px),
-    linear-gradient(90deg, #3c3f3b, #50534d 45%, #363935);
-  --luz-col: calc(var(--vis) * (0.03 + 0.85 * var(--lf)));
-}
-/* Oscuridad de la columna: capa negra encima (más barato y estable que filter en 3D) */
-.a-col::after, .a-col-lado::after { content: ''; position: absolute; inset: 0; background: #030404; opacity: calc(1 - var(--luz-col)); }
-.a-col { transform: translate3d(calc(var(--x) - 40px), var(--techo-y), 40px); }
-.a-col-lado { background-color: #3d403c; }
-.a-col-lado.izq { transform: translate3d(calc(var(--x) - 80px), var(--techo-y), 0) rotateY(90deg); --luz-col: calc(var(--vis) * (0.04 + 0.6 * var(--lf))); }
-.a-col-lado.der { transform: translate3d(var(--x), var(--techo-y), 0) rotateY(90deg); --luz-col: calc(var(--vis) * (0.04 + 0.6 * var(--lf))); }
-
-/* Tubo fluorescente: apagado es un tubo gris, sin brillo */
-.a-tubo {
-  width: 22px;
-  height: 210px;
-  transform: translate3d(calc(var(--x) - 11px), calc(var(--techo-y) + 6px - 105px), 0) rotateX(90deg);
-  background: #3a3d3b;
-  opacity: var(--vis);
-}
-.a-tubo::after { content: ''; position: absolute; inset: 0; background: #f2fbff; box-shadow: 0 0 18px 6px rgba(215, 238, 255, 0.7); opacity: var(--on); }
-.a-halo {
-  width: 520px;
-  height: 160px;
-  transform: translate3d(calc(var(--x) - 260px), calc(var(--techo-y) - 50px), 0);
-  background: radial-gradient(ellipse at 50% 50%, rgba(215, 235, 250, 0.32), transparent 65%);
-  opacity: calc(var(--on) * var(--vis));
-}
-/* Charco de luz en el suelo mojado, con el reflejo del tubo */
-.a-charco {
-  width: 1000px;
-  height: 760px;
-  transform: translate3d(calc(var(--x) - 500px), calc(var(--suelo-y) - 2px - 380px), 0) rotateX(90deg);
-  background:
-    radial-gradient(ellipse 4% 30% at 50% 50%, rgba(225, 242, 250, 0.4), transparent),
-    radial-gradient(ellipse at 50% 50%, rgba(150, 168, 165, 0.3), rgba(150, 168, 165, 0.07) 45%, transparent 68%);
-  opacity: calc(var(--on) * var(--vis));
-}
+/* ---- Nivel 1: almacén (lo dibuja almacen.ts en un canvas) ---- */
+canvas.almacen { display: none; }
+body.escena-almacen canvas.almacen { display: block; }
+body.escena-almacen .escena canvas.foto { display: none !important; }
 
 /* ---- Apagón del Nivel 0 ---- */
 /* Aviso: el fluorescente se vuelve loco antes de apagarse */
-body.apagon-aviso .luz, body.apagon-aviso .tubos { animation: aviso-apagon 0.12s steps(2) infinite; }
+body.apagon-aviso .luz, body.apagon-aviso .pasillo canvas { animation: aviso-apagon 0.12s steps(2) infinite; }
 body.apagon-aviso .hud { animation: aviso-apagon 0.18s steps(2) infinite; }
 @keyframes aviso-apagon { 50% { opacity: 0.35; } }
 
@@ -881,8 +734,8 @@ body.apagon #btn-puerta.lista { animation: respira 2.4s ease-in-out infinite; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .luz, .tubos, .niebla i, .vhs-ruido, .vhs-banda, body.glitch .hud, #btn-noclip:not(:disabled),
+  .luz, .niebla i, .vhs-ruido, .vhs-banda, body.glitch .hud, #btn-noclip:not(:disabled),
   body.atravesando .escena, body.atravesando .hud, .escena.paso, .escena.paso-b, body.golpe .escena, body.golpe .hud,
-  body.apagon-aviso .luz, body.apagon-aviso .tubos, body.apagon-aviso .hud, body.apagon #btn-puerta.lista { animation: none; }
-  .escena canvas, .hud { transition: none; }
+  body.apagon-aviso .luz, body.apagon-aviso .pasillo canvas, body.apagon-aviso .hud, body.apagon #btn-puerta.lista { animation: none; }
+  .escena canvas.foto, .hud { transition: none; }
 }

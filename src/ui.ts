@@ -24,24 +24,9 @@ const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as
 export function montarUI(root: HTMLElement): void {
   root.innerHTML = `
     <div class="escena" id="escena">
-      <div class="pasillo" id="pasillo" aria-hidden="true">
-        <div class="tunel">
-          <div class="tramo" id="tramo">
-            <div class="plano techo"></div>
-            <div class="plano tubos"></div>
-            <div class="plano suelo"></div>
-            <div class="plano pared izq"></div>
-            <div class="plano pared der"></div>
-          </div>
-          <div class="plano suelo nb"></div>
-          <div class="plano techo nb"></div>
-          <div class="plano pared izq nb"></div>
-          <div class="plano pared der nb"></div>
-          <div class="plano fondo"></div>
-        </div>
-      </div>
-      <canvas aria-hidden="true"></canvas>
-      <div class="almacen" id="almacen" aria-hidden="true"></div>
+      <div class="pasillo" id="pasillo" aria-hidden="true"><canvas id="lienzo-pasillo"></canvas></div>
+      <canvas class="foto" aria-hidden="true"></canvas>
+      <canvas class="almacen" id="lienzo-almacen" aria-hidden="true"></canvas>
       <div class="niebla" aria-hidden="true"><i></i><i></i><i></i></div>
     </div>
     <div class="luz"></div>
@@ -179,12 +164,16 @@ export function montarUI(root: HTMLElement): void {
 
 // ---- Escena de fondo del nivel (la dibuja luces.ts) ----
 
-export function contenedorAlmacen(): HTMLElement {
-  return $('#almacen');
+export function lienzoAlmacen(): HTMLCanvasElement {
+  return $<HTMLCanvasElement>('#lienzo-almacen');
+}
+
+export function lienzoPasillo(): HTMLCanvasElement {
+  return $<HTMLCanvasElement>('#lienzo-pasillo');
 }
 
 export function canvasEscena(): HTMLCanvasElement {
-  return $<HTMLCanvasElement>('#escena canvas');
+  return $<HTMLCanvasElement>('#escena canvas.foto');
 }
 
 /**
@@ -481,20 +470,7 @@ export function efectosLocura(s: GameState): void {
 
 // ---- Sensación de juego: pasos, cámara y cinta VHS ----
 
-let avance = 0;
 let pie = 0;
-let avanceVisto = 0;
-let tramoEscrito = '';
-const PERIODO_PASILLO = 240; // = --periodo en style.css
-/** Llamar cada frame: el pasillo del Nivel 0 se acerca suave hacia donde ha llegado el jugador */
-export function animarPasillo(dt: number): void {
-  if (document.body.classList.contains('con-escena')) return;
-  avanceVisto += (avance - avanceVisto) * Math.min(1, dt * 7);
-  const z = (avanceVisto % PERIODO_PASILLO).toFixed(1);
-  if (z === tramoEscrito) return;
-  tramoEscrito = z;
-  $('#tramo').style.transform = `translateZ(${z}px)`;
-}
 /**
  * Un paso dado: huella y "+N" donde se hizo clic (x, y en px; sin coordenadas, en el centro),
  * balanceo de cámara y el pasillo avanza un poco.
@@ -519,7 +495,6 @@ export function efectoPaso(texto: string, x?: number, y?: number): void {
     capa.append(huella, num);
     for (const el of [huella, num]) el.addEventListener('animationend', () => el.remove(), { once: true });
   }
-  avance += 70;
   if (conEscena && !document.body.classList.contains('escena-almacen')) avanzarEscena();
   const escena = $('#escena');
   escena.classList.remove('paso', 'paso-b');

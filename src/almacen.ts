@@ -1,4 +1,4 @@
-// Escena del Nivel 1: un almacén de hormigón infinito hecho con planos 3D de CSS,
+// Escena del Nivel 1: un almacén de hormigón infinito dibujado en canvas (ver lienzo.ts),
 // con la misma lógica que el pasillo del Nivel 0 (cada paso avanza y las filas se reciclan).
 //
 // Cada fila tiene columnas y tubos fluorescentes. Un tubo apagado se apaga DEL TODO:
@@ -6,12 +6,19 @@
 // de alrededor se quedan a oscuras. El "director" es el mismo que el de luces.ts:
 // con cordura alta casi nunca pasa nada; cerca de 0 quedan pocas luces y llegan apagones.
 //
-// Sin lógica del juego: quien la usa llama a actualizar(cordura) cada frame y avanzar()
+// Sin lógica del juego: quien la usa llama a actualizar(cordura) cada frame y darPaso()
 // con cada paso, y se entera de los apagones con `alCambiarApagon`.
 import { CONFIG } from './config';
+import { Lienzo, mezcla } from './lienzo';
 
 const L = CONFIG.luces;
 const G = CONFIG.almacen;
+const MOVIL = matchMedia('(pointer: coarse), (max-width: 899px)').matches;
+const FILAS = MOVIL ? G.filasMovil : G.filas;
+
+const HORMIGON = [84, 88, 82];
+const TUBO_APAGADO = [52, 55, 53];
+const LUZ = [236, 248, 255];
 
 type Modo = 'on' | 'off' | 'flicker';
 
@@ -28,11 +35,11 @@ const azar = (r: readonly [number, number]) => r[0] + Math.random() * (r[1] - r[
 const ahora = () => performance.now();
 const TUBOS_POR_FILA = G.tubosX.length;
 
+
 export class Almacen {
   alCambiarApagon: ((activo: boolean) => void) | null = null;
 
-  private readonly raiz: HTMLElement;
-  private readonly filas: HTMLElement[] = [];
+  private readonly l: Lienzo;
   /** Estado de cada tubo, por fila absoluta (las filas se reciclan al avanzar) */
   private readonly tubos = new Map<number, Tubo[]>();
   /** Avance de la cámara (px) y hacia dónde va */
@@ -46,47 +53,23 @@ export class Almacen {
   private ratioApagados = 0;
   private readonly reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  constructor(contenedor: HTMLElement) {
-    this.raiz = contenedor;
-    contenedor.replaceChildren();
-    const mundo = document.createElement('div');
-    mundo.className = 'a-mundo';
-    for (let k = 0; k < G.filas; k++) {
-      const fila = document.createElement('div');
-      fila.className = 'a-fila';
-      fila.innerHTML =
-        G.columnasX
-          .map(
-            (x) => `<i class="a-col" style="--x:${x}px"></i><i class="a-col-lado ${x > 0 ? 'izq' : 'der'}" style="--x:${x}px"></i>`,
-          )
-          .join('') +
-        G.tubosX
-          .map(
-            (x, j) =>
-              `<i class="a-charco" style="--x:${x}px;--on:var(--l${j})"></i><i class="a-tubo" style="--x:${x}px;--on:var(--l${j})"></i><i class="a-halo" style="--x:${x}px;--on:var(--l${j})"></i>`,
-          )
-          .join('');
-      this.filas.push(fila);
-      mundo.append(fila);
-    }
-    contenedor.append(mundo);
-    this.raiz.style.setProperty('--suelo-y', G.sueloY + 'px');
-    this.raiz.style.setProperty('--techo-y', G.techoY + 'px');
+  constructor(canvas: HTMLCanvasElement) {
+    this.l = new Lienzo(canvas, G.fugaY);
   }
 
   get cantidad(): number {
-    return G.filas * TUBOS_POR_FILA;
+    return FILAS * TUBOS_POR_FILA;
   }
 
   estados(): Modo[] {
     const fila0 = this.filaBase();
     const r: Modo[] = [];
-    for (let k = 0; k < G.filas; k++) for (const t of this.fila(fila0 + k)) r.push(t.modo);
+    for (let k = 0; k < FILAS; k++) for (const t of this.fila(fila0 + k)) r.push(t.modo);
     return r;
   }
 
   /** Un paso: la cámara avanza `px` */
-  darPaso(px: number = G.pasoPx): void {
+  darPaso(px: number = G.pasoM): void {
     this.objetivo += px;
   }
 
@@ -163,7 +146,7 @@ export class Almacen {
       });
       this.tubos.set(r, f);
       // Las filas que ya quedaron detrás se olvidan
-      for (const k of this.tubos.keys()) if (k < r - G.filas * 2) this.tubos.delete(k);
+      for (const k of this.tubos.keys()) if (k < r - FILAS * 2) this.tubos.delete(k);
     }
     return f;
   }
@@ -171,7 +154,7 @@ export class Almacen {
   private visibles(): Tubo[] {
     const base = this.filaBase();
     const r: Tubo[] = [];
-    for (let k = 0; k < G.filas; k++) r.push(...this.fila(base + k));
+    for (let k = 0; k < FILAS; k++) r.push(...this.fila(base + k));
     return r;
   }
 
@@ -241,40 +224,113 @@ export class Almacen {
     }
   }
 
-  /** Último valor escrito de cada propiedad: no se toca el DOM si no cambia (menos trabajo por frame) */
-  private escrito = new WeakMap<HTMLElement, Map<string, string>>();
-  private poner(el: HTMLElement, prop: string, valor: string): void {
-    let m = this.escrito.get(el);
-    if (!m) this.escrito.set(el, (m = new Map()));
-    if (m.get(prop) === valor) return;
-    m.set(prop, valor);
-    if (prop === 'transform') el.style.transform = valor;
-    else el.style.setProperty(prop, valor);
-  }
-
   private dibujar(): void {
+    const { l } = this;
+    const c = l.ctx;
+    l.medir();
     const base = this.filaBase();
     const local = this.avance - base * G.separacion;
-    let total = 0;
+
+    // Luz de cada fila (media de sus tubos) y luz ambiente
     const luzFila: number[] = [];
-    for (let k = 0; k < G.filas; k++) {
+    for (let k = 0; k < FILAS; k++) {
       const on = this.fila(base + k).map((t) => 1 - t.osc);
       luzFila.push(on.reduce((a, b) => a + b, 0) / on.length);
-      total += luzFila[k];
-      const el = this.filas[k];
-      const z = -k * G.separacion + local + G.zCerca;
-      // Niebla: lo lejano se funde con el negro
-      const lejania = Math.min(1, Math.max(0, -z / (G.filas * G.separacion)));
+    }
+    const amb = 0.06 + 0.94 * (luzFila.reduce((a, b) => a + b, 0) / FILAS);
+
+    // Fondo: techo oscuro, negro en el horizonte, suelo mojado
+    const g = c.createLinearGradient(0, 0, 0, l.H);
+    const tono = (v: number) => Math.round(v * amb);
+    g.addColorStop(0, `rgb(${tono(13)},${tono(15)},${tono(15)})`);
+    g.addColorStop(0.3, `rgb(${tono(21)},${tono(24)},${tono(23)})`);
+    g.addColorStop(0.45, '#050606');
+    g.addColorStop(0.52, `rgb(${tono(10)},${tono(12)},${tono(11)})`);
+    g.addColorStop(0.8, `rgb(${tono(20)},${tono(23)},${tono(22)})`);
+    g.addColorStop(1, `rgb(${tono(26)},${tono(29)},${tono(28)})`);
+    c.fillStyle = g;
+    c.fillRect(0, 0, l.W, l.H);
+
+    const { sueloY: yf, techoY: yc, anchoColumna: cw } = G;
+    for (let k = FILAS - 1; k >= 0; k--) {
+      const d = G.distanciaCerca + k * G.separacion - local;
+      if (d < 0.3) continue;
+      const lejania = Math.min(1, Math.max(0, d / (FILAS * G.separacion)));
       const vis = Math.max(0, 1 - lejania * 1.05) ** 1.4;
-      this.poner(el, 'transform', `translate3d(0, 0, ${z.toFixed(1)}px)`);
-      this.poner(el, '--vis', vis.toFixed(2));
-      on.forEach((v, j) => this.poner(el, '--l' + j, v.toFixed(2)));
+      if (vis < 0.01) continue;
+      const tubos = this.fila(base + k);
+      const lf = (luzFila[k] * 2 + (luzFila[k - 1] ?? luzFila[k]) + (luzFila[k + 1] ?? luzFila[k])) / 4;
+
+      // Charcos de luz en el suelo mojado, con el reflejo del tubo
+      G.tubosX.forEach((x, j) => {
+        const a = (1 - tubos[j].osc) * vis;
+        if (a < 0.01) return;
+        const cerca = Math.max(0.3, d - G.charco[1]);
+        const pc = l.p(x, yf, d);
+        const pn = l.p(x, yf, cerca);
+        const pf = l.p(x, yf, d + G.charco[1]);
+        const rx = (G.charco[0] * l.f) / d;
+        const ry = Math.max(1, (pn.y - pf.y) / 2);
+        const cy = (pn.y + pf.y) / 2;
+        c.save();
+        c.translate(pc.x, cy);
+        c.scale(1, ry / rx);
+        const rg = c.createRadialGradient(0, 0, 0, 0, 0, rx);
+        rg.addColorStop(0, `rgba(150,168,165,${(0.3 * a).toFixed(3)})`);
+        rg.addColorStop(0.45, `rgba(150,168,165,${(0.07 * a).toFixed(3)})`);
+        rg.addColorStop(1, 'rgba(150,168,165,0)');
+        c.fillStyle = rg;
+        c.fillRect(-rx, -rx, rx * 2, rx * 2);
+        c.scale(0.06, 1);
+        const rr = c.createRadialGradient(0, 0, 0, 0, 0, rx);
+        rr.addColorStop(0, `rgba(225,242,250,${(0.4 * a).toFixed(3)})`);
+        rr.addColorStop(1, 'rgba(225,242,250,0)');
+        c.fillStyle = rr;
+        c.fillRect(-rx, -rx, rx * 2, rx * 2);
+        c.restore();
+      });
+
+      // Tubos: apagados son un tubo gris, sin brillo ni halo
+      G.tubosX.forEach((x, j) => {
+        const on = 1 - tubos[j].osc;
+        const lt = G.largoTubo / 2;
+        if (d - lt < 0.3) return;
+        if (on > 0.01) {
+          const ph = l.p(x, yc + 0.35, d);
+          const r = (0.9 * l.f) / d;
+          const hg = c.createRadialGradient(ph.x, ph.y, 0, ph.x, ph.y, r);
+          hg.addColorStop(0, `rgba(215,235,250,${(0.22 * on * vis).toFixed(3)})`);
+          hg.addColorStop(1, 'rgba(215,235,250,0)');
+          c.fillStyle = hg;
+          c.fillRect(ph.x - r, ph.y - r, r * 2, r * 2);
+        }
+        const col = TUBO_APAGADO.map((v, i) => v + (LUZ[i] - v) * on);
+        l.poligono(
+          [[x - G.anchoTubo, yc + 0.04, d - lt], [x + G.anchoTubo, yc + 0.04, d - lt], [x + G.anchoTubo, yc + 0.04, d + lt], [x - G.anchoTubo, yc + 0.04, d + lt]],
+          mezcla([3, 4, 4], col, vis),
+        );
+      });
+
+      // Columnas: cara que mira al centro y cara frontal, con la luz de su fila
+      const luz = vis * (0.03 + 0.85 * lf);
+      const luzLado = vis * (0.04 + 0.6 * lf);
+      for (const x of G.columnasX) {
+        if (d - cw < 0.3) continue;
+        const xi = x > 0 ? x - cw : x + cw;
+        l.poligono([[xi, yc, d - cw], [xi, yf, d - cw], [xi, yf, d + cw], [xi, yc, d + cw]], mezcla([3, 4, 4], HORMIGON, luzLado * 0.8));
+        const a = l.p(x - cw, yc, d - cw);
+        const b = l.p(x + cw, yf, d - cw);
+        const cg = c.createLinearGradient(a.x, 0, b.x, 0);
+        cg.addColorStop(0, mezcla([3, 4, 4], [60, 63, 59], luz));
+        cg.addColorStop(0.45, mezcla([3, 4, 4], [80, 83, 77], luz));
+        cg.addColorStop(1, mezcla([3, 4, 4], [54, 57, 53], luz));
+        c.fillStyle = cg;
+        c.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        // La base, mojada y más oscura
+        const base2 = l.p(x - cw, yf - 0.5, d - cw);
+        c.fillStyle = 'rgba(0,0,0,0.3)';
+        c.fillRect(a.x, base2.y, b.x - a.x, b.y - base2.y);
+      }
     }
-    // Las columnas reciben la luz de su fila y de las vecinas
-    for (let k = 0; k < G.filas; k++) {
-      const vecinas = (luzFila[k] * 2 + (luzFila[k - 1] ?? luzFila[k]) + (luzFila[k + 1] ?? luzFila[k])) / 4;
-      this.poner(this.filas[k], '--lf', vecinas.toFixed(2));
-    }
-    this.poner(this.raiz, '--amb', (0.06 + 0.94 * (total / G.filas)).toFixed(2));
   }
 }

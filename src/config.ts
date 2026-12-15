@@ -196,22 +196,61 @@ export const CONFIG = {
   },
 
   /**
-   * Nivel 1 como almacén 3D de CSS (almacen.ts), que avanza como el pasillo del Nivel 0.
-   * `activo: false` vuelve a la foto con focos (luces.ts + CONFIG.niveles[1]).
-   * Medidas en px del mundo 3D: x a los lados, y hacia abajo (ojo en 0), filas cada `separacion`.
+   * Las escenas se dibujan en un canvas del tamaño de la pantalla. En pantallas muy densas (móviles)
+   * se limita la resolución: se nota poco con el filtro VHS y ahorra memoria y batería.
+   */
+  rendimiento: {
+    densidadMaxMovil: 1.5,
+    densidadMaxEscritorio: 2,
+  },
+
+  /** Pasillo del Nivel 0 (pasillo.ts). Medidas en metros; el ojo está en y = 0 y la y crece hacia abajo */
+  pasillo: {
+    /** Altura del punto de fuga en pantalla (0–1). La puerta del HUD se coloca contando con 0.44 */
+    fugaY: 0.44,
+    anchoMedio: 1.6,
+    suelo: 1.1,
+    techo: -1.2,
+    zocalo: 0.1,
+    /** Distancia a la que se dibuja lo más cercano y a la que está la pared del fondo */
+    cerca: 0.35,
+    fondo: 10,
+    nieblaDesde: 1.5,
+    rodajas: 40,
+    /** Separación de las rayas del papel, placas del techo, juntas de la moqueta y luces */
+    rayas: 0.16,
+    placas: 0.6,
+    moqueta: 0.4,
+    separacionLuces: 1.8,
+    anchoLuz: 0.22,
+    largoLuz: 0.55,
+    /** Cuánto avanza cada paso y lo rápido que se llega (más = más brusco) */
+    pasoM: 0.45,
+    suavizadoPaso: 7,
+  },
+
+  /**
+   * Nivel 1 como almacén infinito dibujado en canvas (almacen.ts), que avanza como el pasillo del Nivel 0.
+   * `activo: false` vuelve a la foto con focos (luces.ts + CONFIG.niveles[1]). Medidas en metros.
    */
   almacen: {
     activo: true,
+    fugaY: 0.45,
     filas: 10,
-    separacion: 450,
-    /** z de la fila más cercana (la cámara está en ~600) */
-    zCerca: 120,
-    sueloY: 230,
-    techoY: -330,
-    columnasX: [-1150, -400, 400, 1150],
-    tubosX: [-770, 0, 770],
-    /** Cuánto avanza cada paso y lo rápido que se llega (más = más brusco) */
-    pasoPx: 90,
+    filasMovil: 8,
+    separacion: 3,
+    /** Distancia de la fila más cercana */
+    distanciaCerca: 3.2,
+    sueloY: 1.53,
+    techoY: -2.2,
+    columnasX: [-7.67, -2.67, 2.67, 7.67],
+    anchoColumna: 0.27,
+    tubosX: [-5.13, 0, 5.13],
+    anchoTubo: 0.07,
+    largoTubo: 1.4,
+    /** Charco de luz: [radio a lo ancho, radio en profundidad] */
+    charco: [3.3, 2.5],
+    pasoM: 0.6,
     suavizadoPaso: 7,
   },
 
