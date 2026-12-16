@@ -25,3 +25,6 @@ dist-ssr
 
 # Claude Code (ajustes personales)
 .claude/settings.local.json
+
+# Zip para itch.io (se genera desde dist)
+*-itch.zip
