@@ -1,18 +1,33 @@
 import './style.css';
-import { actualizarAudio, alSonarSusto, apagonAudio, aplicarAjustes, iniciarAudio, musicaNivel, pausarAudio, sustoAudio } from './audio';
+import {
+  actualizarAudio,
+  alSonarSusto,
+  apagonAudio,
+  aplicarAjustes,
+  iniciarAudio,
+  monstruoAudio,
+  monstruoGolpe,
+  musicaNivel,
+  pausarAudio,
+  sustoAudio,
+} from './audio';
 import { ApagonNivel0 } from './apagon';
 import { CONFIG } from './config';
 import { fmt, fmtTiempo } from './format';
 import {
   beberAgua,
   caminar,
+  castigoMonstruo,
+  cruzarPasilloOscuro,
   comprarMejora,
   comprarVagabundo,
   comprarZapatos,
   cruzarPuerta,
   fragmentosPorNoclip,
   hacerNoclip,
+  pasilloOscuroVisible,
   pasosPorClic,
+  premioMonstruo,
   progresoOffline,
   puedeAbrirPuerta,
   puertaVisible,
@@ -20,11 +35,13 @@ import {
   tick,
 } from './game';
 import { Almacen } from './almacen';
+import { Monstruo } from './monstruo';
+import { Tuberias } from './tuberias';
 import { Pasillo } from './pasillo';
 import { crearIluminacion, type Iluminacion } from './luces';
 import { borrar, cargar, cargarAjustes, guardar, guardarAjustes } from './save';
 import { MEJORA_IDS } from './state';
-import { EVENTOS, TEXTOS_MEJORAS, TEXTOS_PUERTA } from './story';
+import { EVENTOS, TEXTOS_MEJORAS, TEXTOS_MONSTRUO, TEXTOS_PASILLO_OSCURO, TEXTOS_PUERTA } from './story';
 import {
   actualizarRec,
   agregarNota,
@@ -32,6 +49,7 @@ import {
   canvasEscena,
   lienzoAlmacen,
   lienzoPasillo,
+  lienzoTuberias,
   efectoPaso,
   efectosLocura,
   golpeVHS,
@@ -39,6 +57,7 @@ import {
   montarUI,
   mostrarApagon,
   mostrarEscena,
+  mostrarMonstruo,
   ocultarEscena,
   preguntar,
   render,
@@ -90,6 +109,13 @@ function darPaso(x?: number, y?: number): void {
   iniciarAudio(); // los navegadores solo dejan sonar audio tras un gesto del jugador
   if (pausado) return;
   efectoPaso('+' + fmt(pasosPorClic(state)), x, y);
+  // Nivel 2: con el monstruo encima, dar un paso te delata
+  if (state.nivel === 2 && monstruo.moverse()) {
+    castigoMonstruo(state);
+    monstruoGolpe();
+    golpeVHS(1100);
+    log(alAzar(TEXTOS_MONSTRUO.castigo), 'peligro');
+  }
   if (iluminacion) iluminacion.darPaso?.();
   else pasillo.darPaso();
   if (caminar(state) && state.vistos.includes('agua1')) log('Otra botella de agua de almendra.');
@@ -185,6 +211,41 @@ on('btn-puerta', async () => {
   render(state);
 });
 
+// ---- Pasillo oscuro al Nivel 2 ----
+on('btn-oscuro', async () => {
+  if (pausado || !pasilloOscuroVisible(state)) return;
+  pausado = true;
+  golpeVHS(1200);
+  await animarNoclip(
+    () => {
+      cruzarPasilloOscuro(state);
+      guardar(state);
+      render(state);
+    },
+    TEXTOS_PASILLO_OSCURO.cruce,
+    () => entrarEscena(2),
+  );
+  pausado = false;
+  ultimo = performance.now();
+  revisarEventos();
+  render(state);
+});
+
+// ---- Monstruo del Nivel 2 ----
+const alAzar = <T>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)];
+const monstruo = new Monstruo();
+monstruo.alCambiar = (fase, fin) => {
+  if (fase === 'lejos') log(alAzar(TEXTOS_MONSTRUO.lejos));
+  else if (fase === 'cerca') log(alAzar(TEXTOS_MONSTRUO.cerca), 'peligro');
+  else if (fase === 'encima') {
+    log(TEXTOS_MONSTRUO.encima, 'peligro');
+    golpeVHS(400);
+  } else if (fase === 'se-va' && fin === 'superado') {
+    premioMonstruo(state);
+    log(alAzar(TEXTOS_MONSTRUO.superado));
+  }
+};
+
 // Confirmación en dos toques (confirm() no funciona en todos los navegadores embebidos)
 let resetArmado = false;
 on('btn-reset', () => {
@@ -229,13 +290,16 @@ volumen.addEventListener('change', () => guardarAjustes(ajustes));
 mostrarAjustes();
 
 // ---- Escena de fondo e iluminación de cada nivel ----
-type NivelConEscena = keyof typeof CONFIG.niveles;
+/** 1 = almacén (o la foto con focos), 2 = tuberías */
+type NivelConEscena = 1 | 2;
 /** Lo que hace falta de una escena con luces: la foto con focos (luces.ts) o el almacén 3D */
 type EscenaConLuces = Pick<
   Iluminacion,
   'alCambiarApagon' | 'encenderTodo' | 'actualizar' | 'apagon' | 'parpadear' | 'cantidad' | 'estados'
 > & { darPaso?: () => void };
 let iluminacion: EscenaConLuces | null = null;
+/** La escena del Nivel 2, para avisarle de lo cerca que está el monstruo */
+let tuberias: Tuberias | null = null;
 /** Evita que una carga lenta pise a otra más reciente */
 let escenaPedida = 0;
 
@@ -244,16 +308,17 @@ let escenaPedida = 0;
  * detrás de la interfaz. Se resuelve en cuanto la escena está montada (sin esperar a la intro).
  */
 async function entrarEscena(nivel: NivelConEscena, intro = true): Promise<void> {
-  const def = CONFIG.niveles[nivel];
   const pedida = ++escenaPedida;
   salirEscena();
   escenaPedida = pedida;
   try {
-    const procedural = nivel === 1 && CONFIG.almacen.activo;
-    document.body.classList.toggle('escena-almacen', procedural);
-    const ilu: EscenaConLuces = procedural
-      ? new Almacen(lienzoAlmacen())
-      : await crearIluminacion(canvasEscena(), def);
+    const almacen = nivel === 1 && CONFIG.almacen.activo;
+    document.body.classList.toggle('escena-almacen', almacen);
+    document.body.classList.toggle('escena-tuberias', nivel === 2);
+    const nombre = nivel === 2 ? CONFIG.tuberias.nombre : CONFIG.niveles[1].nombre;
+    if (nivel === 2) tuberias = new Tuberias(lienzoTuberias());
+    const ilu: EscenaConLuces =
+      tuberias ?? (almacen ? new Almacen(lienzoAlmacen()) : await crearIluminacion(canvasEscena(), CONFIG.niveles[1]));
     if (pedida !== escenaPedida) return;
     ilu.alCambiarApagon = (activo) => {
       apagonAudio(activo);
@@ -263,7 +328,7 @@ async function entrarEscena(nivel: NivelConEscena, intro = true): Promise<void> 
     ilu.encenderTodo();
     ilu.actualizar(state.cordura);
     iluminacion = ilu;
-    void mostrarEscena(def.nombre, intro);
+    void mostrarEscena(nombre, intro);
   } catch (e) {
     console.warn('[luces] No se pudo montar la escena; el juego sigue con el fondo normal.', e);
   }
@@ -272,8 +337,9 @@ async function entrarEscena(nivel: NivelConEscena, intro = true): Promise<void> 
 function salirEscena(): void {
   escenaPedida++;
   iluminacion = null;
+  tuberias = null;
   apagonAudio(false);
-  document.body.classList.remove('escena-oscura', 'escena-almacen');
+  document.body.classList.remove('escena-oscura', 'escena-almacen', 'escena-tuberias');
   ocultarEscena();
 }
 
@@ -298,9 +364,28 @@ if (import.meta.env.DEV) {
           },
         },
         {
+          texto: 'Pasillo oscuro: aparecer',
+          fn: () => {
+            if (state.nivel !== 1) {
+              state.nivel = 1;
+              void entrarEscena(1, false);
+            }
+            state.pasosNivel = Math.max(state.pasosNivel, CONFIG.pasilloOscuro.pasosNivel1);
+          },
+        },
+        {
+          texto: 'Probar escena Nivel 2',
+          fn: () => {
+            state.nivel = 2;
+            void entrarEscena(2);
+          },
+        },
+        { texto: 'Monstruo: venir ya', fn: () => monstruo.venir() },
+        {
           texto: 'Volver al Nivel 0',
           fn: () => {
             state.nivel = 0;
+            state.pasosNivel = 0;
             salirEscena();
           },
         },
@@ -319,6 +404,7 @@ if (import.meta.env.DEV) {
       () =>
         [
           `Nivel ${state.nivel} · No-clips ${state.noclips} · Puerta ${puertaVisible(state) ? 'a la vista' : 'oculta'} · Apagón N0: ${apagon0.fase}`,
+          `Pasos en este nivel ${fmt(state.pasosNivel)} · Monstruo: ${monstruo.fase} (${monstruo.cercania().toFixed(2)})`,
           iluminacion ? `Luces: ${iluminacion.estados().map((m) => (m === 'on' ? '●' : m === 'off' ? '○' : '◐')).join('')}` : '',
         ]
           .filter(Boolean)
@@ -339,6 +425,12 @@ function frame(ahora: number) {
   actualizarRec(state);
   musicaNivel(state.nivel);
   actualizarAudio(state.cordura, ahora);
+  // Nivel 2: el monstruo ronda; se oye, oscurece los bordes y se come las luces del fondo
+  monstruo.actualizar(ahora, state.cordura, !pausado && state.nivel === 2 && tuberias !== null);
+  const cercania = monstruo.cercania(ahora);
+  monstruoAudio(cercania);
+  mostrarMonstruo(monstruo.fase, cercania);
+  tuberias?.presencia(cercania);
   if (iluminacion) iluminacion.actualizar(state.cordura);
   else pasillo.actualizar(state.cordura);
   // Sin escena con focos (Nivel 0), los apagones los lleva apagon0
@@ -354,8 +446,8 @@ document.addEventListener('visibilitychange', () => {
   pausarAudio(document.hidden);
 });
 
-// Partida guardada en el Nivel 1: la escena vuelve sin la intro
-if (state.nivel >= 1) void entrarEscena(1, false);
+// Partida guardada en el Nivel 1 o 2: la escena vuelve sin la intro
+if (state.nivel >= 1) void entrarEscena(state.nivel >= 2 ? 2 : 1, false);
 
 revisarEventos();
 render(state);

@@ -88,6 +88,7 @@ export function hacerNoclip(s: GameState): number {
     fragmentosTotales: s.fragmentosTotales + ganados,
     noclips: s.noclips + 1,
     nivel: s.nivel,
+    pasosNivel: s.pasosNivel,
     mejoras: s.mejoras,
     vistos: s.vistos,
   };
@@ -116,6 +117,31 @@ export function puedeAbrirPuerta(s: GameState, aOscuras: boolean): boolean {
 /** Cruzas al Nivel 1. Lo de esta vuelta viene contigo. */
 export function cruzarPuerta(s: GameState): void {
   s.nivel = 1;
+  s.pasosNivel = 0;
+}
+
+// ---- Pasillo oscuro al Nivel 2 ----
+
+/** En el Nivel 1, tras CONFIG.pasilloOscuro.pasosNivel1 pasos, aparece un pasillo sin luz */
+export function pasilloOscuroVisible(s: GameState): boolean {
+  return s.nivel === 1 && s.pasosNivel >= CONFIG.pasilloOscuro.pasosNivel1;
+}
+
+export function cruzarPasilloOscuro(s: GameState): void {
+  s.nivel = 2;
+  s.pasosNivel = 0;
+}
+
+// ---- Monstruo del Nivel 2 ----
+
+/** Te movió con el monstruo encima: pierdes mucha cordura */
+export function castigoMonstruo(s: GameState): void {
+  s.cordura = Math.max(0, s.cordura - CONFIG.monstruo.castigo);
+}
+
+/** Aguantaste quieto: el alivio te devuelve algo */
+export function premioMonstruo(s: GameState): void {
+  s.cordura = Math.min(CONFIG.cordura.max, s.cordura + CONFIG.monstruo.premio);
 }
 
 // ---- Mapa ----
@@ -156,6 +182,7 @@ function ganarPasos(s: GameState, n: number): void {
   s.pasos += n;
   s.pasosTotales += n;
   s.pasosHistoricos += n;
+  s.pasosNivel += n;
 }
 
 /** Devuelve true si encontró agua en este clic */

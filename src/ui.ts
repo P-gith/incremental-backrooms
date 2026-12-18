@@ -13,9 +13,10 @@ import {
   nivelMejora,
   pasosPorClic,
   pasosPorSegundo,
+  pasilloOscuroVisible,
 } from './game';
 import { type GameState, MEJORA_IDS } from './state';
-import { SUSURROS, TEXTO_NOCLIP, TEXTOS_MEJORAS, TEXTOS_PUERTA } from './story';
+import { SUSURROS, TEXTO_NOCLIP, TEXTOS_MEJORAS, TEXTOS_PASILLO_OSCURO, TEXTOS_PUERTA } from './story';
 
 const NOMBRE_NIVEL_0 = 'NIVEL 0 · "EL VESTÍBULO"';
 
@@ -27,10 +28,12 @@ export function montarUI(root: HTMLElement): void {
       <div class="pasillo" id="pasillo" aria-hidden="true"><canvas id="lienzo-pasillo"></canvas></div>
       <canvas class="foto" aria-hidden="true"></canvas>
       <canvas class="almacen" id="lienzo-almacen" aria-hidden="true"></canvas>
+      <canvas class="tuberias" id="lienzo-tuberias" aria-hidden="true"></canvas>
       <div class="niebla" aria-hidden="true"><i></i><i></i><i></i></div>
     </div>
     <div class="luz"></div>
     <div class="efectos" id="efectos" aria-hidden="true"></div>
+    <div class="presencia" aria-hidden="true"></div>
 
     <main class="hud">
       <div class="hud-sup">
@@ -63,6 +66,13 @@ export function montarUI(root: HTMLElement): void {
           <strong>${TEXTOS_PUERTA.nombre}</strong>
         </button>
         <p id="puerta-info"></p>
+      </section>
+
+      <section class="puerta oscuro" id="oscuro-wrap" hidden>
+        <button id="btn-oscuro" aria-describedby="oscuro-info">
+          <strong>${TEXTOS_PASILLO_OSCURO.nombre}</strong>
+        </button>
+        <p id="oscuro-info">${TEXTOS_PASILLO_OSCURO.info}</p>
       </section>
 
       <div class="hud-inf">
@@ -166,6 +176,10 @@ export function montarUI(root: HTMLElement): void {
 
 export function lienzoAlmacen(): HTMLCanvasElement {
   return $<HTMLCanvasElement>('#lienzo-almacen');
+}
+
+export function lienzoTuberias(): HTMLCanvasElement {
+  return $<HTMLCanvasElement>('#lienzo-tuberias');
 }
 
 export function lienzoPasillo(): HTMLCanvasElement {
@@ -376,7 +390,9 @@ export function render(s: GameState): void {
       `La pared aún es sólida · ${fmt(s.pasosTotales)} / ${fmt(CONFIG.noclip.pasosMin)} pasos`;
   }
   renderPuerta(s);
+  $('#oscuro-wrap').hidden = !pasilloOscuroVisible(s);
   renderMapa(s);
+  desvanecer(s);
   $('#tienda-wrap').hidden = s.fragmentosTotales === 0;
   for (const id of MEJORA_IDS) {
     const max = mejoraAlMax(s, id);
@@ -391,6 +407,39 @@ export function render(s: GameState): void {
   document.body.style.setProperty('--locura', locura.toFixed(3));
   document.body.classList.toggle('glitch', locura > 0);
   document.body.classList.toggle('panico', c <= CONFIG.cordura.umbralPanico);
+}
+
+// ---- Nivel 2: monstruo y controles que se desvanecen ----
+
+/** Elementos de CONFIG.desvanecer, buscados una vez */
+let desvanecibles: { els: HTMLElement[]; desde: number; hasta: number }[] | null = null;
+
+/**
+ * En el Nivel 2, con poca cordura los controles se desvanecen (`--ver` de 1 a 0) pero siguen ahí:
+ * se pueden pulsar a ciegas. Fuera del Nivel 2 todo se ve normal.
+ */
+function desvanecer(s: GameState): void {
+  const activo = s.nivel === 2;
+  document.body.classList.toggle('desvanece', activo);
+  desvanecibles ??= CONFIG.desvanecer.map((d) => ({
+    els: [...document.querySelectorAll<HTMLElement>(d.sel)],
+    desde: d.desde,
+    hasta: d.hasta,
+  }));
+  for (const d of desvanecibles) {
+    const v = activo ? Math.min(1, Math.max(0, (s.cordura - d.hasta) / (d.desde - d.hasta))) : 1;
+    for (const el of d.els) {
+      el.dataset.ver = '';
+      el.style.setProperty('--ver', v.toFixed(3));
+    }
+  }
+}
+
+/** Fase del monstruo en la interfaz: clase en el body y `--monstruo` (0–1) para oscurecer los bordes */
+export function mostrarMonstruo(fase: string, cercania: number): void {
+  const b = document.body;
+  b.style.setProperty('--monstruo', cercania.toFixed(3));
+  for (const f of ['lejos', 'cerca', 'encima']) b.classList.toggle('monstruo-' + f, f === fase);
 }
 
 // ---- Puerta al Nivel 1 y apagones del Nivel 0 ----

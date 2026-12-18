@@ -3,7 +3,8 @@
 // pista del nivel ─► ganancia pista ─► lowpass ─► ganancia música ─► corte ─► susto ─┐
 //                                                                                   ├─► general ─► altavoces
 // ráfagas de estática ─► ganancia de ráfaga ────────────────────────────────────────┤
-// golpe del susto (una vez) ─► ganancia del golpe ──────────────────────────────────┘
+// golpe del susto (una vez) ─► ganancia del golpe ──────────────────────────────────┤
+// monstruo del Nivel 2 (bucle) ─► lowpass ─► paneo ─► ganancia ─────────────────────┘
 //
 // Cada nivel tiene su pista (CONFIG.audio.musicaPorNivel); al cambiar de nivel se
 // funden. El susto es un golpe único al caer la cordura muy bajo; mientras suena,
@@ -29,6 +30,8 @@ interface Nodos {
   corte: GainNode;
   /** Agacha la música mientras suena el susto */
   agache: GainNode;
+  /** Agacha la música mientras el monstruo del Nivel 2 está cerca */
+  agacheMonstruo: GainNode;
   musica: AudioBufferSourceNode | null;
   estatica: AudioBuffer | null;
 }
@@ -215,8 +218,10 @@ export function iniciarAudio(): void {
 
     const agache = ctx.createGain();
     agache.connect(general);
+    const agacheMonstruo = ctx.createGain();
+    agacheMonstruo.connect(agache);
     const corte = ctx.createGain();
-    corte.connect(agache);
+    corte.connect(agacheMonstruo);
     const musicaGain = ctx.createGain();
     musicaGain.gain.value = A.musica.volumen;
     musicaGain.connect(corte);
@@ -225,14 +230,15 @@ export function iniciarAudio(): void {
     filtro.frequency.value = A.musica.filtroMaxHz;
     filtro.connect(musicaGain);
 
-    const n: Nodos = { ctx, general, musicaGain, filtro, corte, agache, musica: null, estatica: null };
+    const n: Nodos = { ctx, general, musicaGain, filtro, corte, agache, agacheMonstruo, musica: null, estatica: null };
     nodos = n;
     ponerPista(n, 0);
     void buffer(ctx, A.archivos.estatica).then((buf) => {
       n.estatica = buf;
     });
-    // El susto del nivel se precarga para que suene en el momento justo
+    // El susto del nivel y el monstruo se precargan para que suenen en el momento justo
     for (const ruta of Object.values(SUSTOS)) if (ruta) void buffer(ctx, ruta);
+    void buffer(ctx, A.monstruo.archivo);
     void ctx.resume();
   } catch (e) {
     console.warn('[audio] Web Audio no disponible; el juego sigue en silencio.', e);
@@ -365,6 +371,86 @@ function volumenRafaga(t: number): number {
   return lerp(A.estatica.volumenMin, A.estatica.volumenMax, t);
 }
 
+// ---- Monstruo del Nivel 2 ----
+
+/** Su sonido en bucle: fuente → lowpass → paneo → ganancia → general. null si no está sonando */
+let monstruo: { src: AudioBufferSourceNode; filtro: BiquadFilterNode; pan: StereoPannerNode | null; gain: GainNode } | null = null;
+let cercaniaMonstruo = 0;
+let creandoMonstruo = false;
+
+/**
+ * Lo cerca que está el monstruo (0–1). Se puede llamar cada frame.
+ * Con 0 su sonido se apaga; según se acerca sube el volumen, se abre el filtro y la música se agacha.
+ */
+export function monstruoAudio(cercania: number): void {
+  const n = nodos;
+  if (!n || n.ctx.state !== 'running') return;
+  const M = A.monstruo;
+  const ahora = n.ctx.currentTime;
+  const antes = cercaniaMonstruo;
+  cercaniaMonstruo = cercania;
+  if (cercania > 0 && !monstruo && !creandoMonstruo) {
+    creandoMonstruo = true;
+    void buffer(n.ctx, M.archivo).then((buf) => {
+      creandoMonstruo = false;
+      if (!buf || nodos !== n || monstruo) return;
+      const gain = n.ctx.createGain();
+      gain.gain.value = 0;
+      gain.connect(n.general);
+      const pan = n.ctx.createStereoPanner ? n.ctx.createStereoPanner() : null;
+      pan?.connect(gain);
+      const filtro = n.ctx.createBiquadFilter();
+      filtro.type = 'lowpass';
+      filtro.frequency.value = M.filtroLejosHz;
+      filtro.connect(pan ?? gain);
+      const src = n.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.loopEnd = Math.min(buf.duration, M.bucleHastaS);
+      src.connect(filtro);
+      src.start();
+      monstruo = { src, filtro, pan, gain };
+    });
+  }
+  if (!monstruo) return;
+  const k = M.suavizado;
+  const vol = cercania <= 0 ? 0 : M.volumenLejos + (M.volumenEncima - M.volumenLejos) * cercania ** 1.6;
+  monstruo.gain.gain.setTargetAtTime(vol, ahora, k);
+  monstruo.filtro.frequency.setTargetAtTime(M.filtroLejosHz * (M.filtroEncimaHz / M.filtroLejosHz) ** cercania, ahora, k);
+  // Lejos se mueve de un lado a otro por las tuberías; encima, en el centro
+  monstruo.pan?.pan.setTargetAtTime(Math.sin(ahora * 0.7) * 0.8 * (1 - cercania), ahora, k);
+  n.agacheMonstruo.gain.setTargetAtTime(1 - (1 - M.musicaEncima) * cercania, ahora, k);
+  // Se fue: el bucle se para cuando ya no se oye
+  if (cercania <= 0 && antes > 0) {
+    const m = monstruo;
+    monstruo = null;
+    m.src.stop(ahora + k * 6);
+    m.src.onended = () => m.gain.disconnect();
+  }
+}
+
+/** Te has movido con él encima: un golpe fuerte de su sonido, sin filtro */
+export function monstruoGolpe(): void {
+  const n = nodos;
+  if (!n || n.ctx.state !== 'running') return;
+  const M = A.monstruo;
+  void buffer(n.ctx, M.archivo).then((buf) => {
+    if (!buf || nodos !== n) return;
+    const t = n.ctx.currentTime;
+    const g = n.ctx.createGain();
+    g.gain.setValueAtTime(M.golpeVolumen, t);
+    g.gain.setTargetAtTime(0, t + M.golpeS * 0.6, M.golpeS / 6);
+    g.connect(n.general);
+    const src = n.ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = 0.85;
+    src.connect(g);
+    src.start(t, 0.3);
+    src.stop(t + M.golpeS * 1.5);
+    src.onended = () => g.disconnect();
+  });
+}
+
 /** Resumen de los valores actuales, para el panel de depuración */
 export function infoAudio(): string {
   if (!nodos) return 'Audio: sin iniciar (pulsa Caminar)';
@@ -388,6 +474,7 @@ export function infoAudio(): string {
       : ahora < rafagaHasta
         ? `ESTÁTICA (${n(rafagaHasta - ahora, 1)} s)`
         : `próxima estática ${proximaRafaga === Infinity ? '–' : n(proximaRafaga - ahora, 0) + ' s'}`,
+    cercaniaMonstruo > 0 ? `MONSTRUO ${n(cercaniaMonstruo)}` : 'monstruo: no está',
     apagon
       ? 'APAGÓN (música cortada, estática)'
       : ahora < corteHasta

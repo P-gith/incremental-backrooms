@@ -88,6 +88,7 @@ export const CONFIG = {
     musicaPorNivel: {
       0: { ruta: 'audio/nivel0-ambientacion.mp3', volumen: 1 },
       1: { ruta: 'audio/nivel 1 - ambientacion - propuesta 1.mp3', volumen: 1.3 },
+      2: { ruta: 'audio/nivel2 ambiente.mp3', volumen: 1 },
     },
     /** Al cambiar de nivel, la pista vieja se va y la nueva entra con este fundido (s) */
     fundidoCambioS: 2.5,
@@ -107,6 +108,26 @@ export const CONFIG = {
       /** La música baja a este factor mientras suena el susto, y vuelve con este fundido (s) */
       musicaDurante: 0.15,
       fundidoVuelta: 1.5,
+    },
+    /**
+     * Monstruo del Nivel 2: su sonido suena en bucle mientras ronda, más fuerte y más nítido
+     * cuanto más cerca está (ver CONFIG.monstruo). `bucleHastaS`: el archivo acaba en silencio.
+     */
+    monstruo: {
+      archivo: 'audio/nivel 2 - mounstro.mp3',
+      bucleHastaS: 5.5,
+      /** Volumen lejos (apenas se intuye) y encima */
+      volumenLejos: 0.06,
+      volumenEncima: 1,
+      /** Lowpass: lejos suena tras las paredes, encima suena limpio */
+      filtroLejosHz: 500,
+      filtroEncimaHz: 12_000,
+      /** La música se agacha hasta este factor cuando lo tienes encima */
+      musicaEncima: 0.25,
+      /** Golpe si te mueves con él encima: volumen y duración */
+      golpeVolumen: 1.4,
+      golpeS: 1.6,
+      suavizado: 0.6,
     },
     /** Volumen general por defecto (el jugador lo cambia con el deslizador) */
     volumenGeneral: 0.8,
@@ -252,6 +273,83 @@ export const CONFIG = {
     charco: [3.3, 2.5],
     pasoM: 0.6,
     suavizadoPaso: 7,
+  },
+
+  /**
+   * Nivel 2 · "Sala de calderas": pasillo estrecho de hormigón con tuberías (tuberias.ts).
+   * Medidas en metros, igual que CONFIG.pasillo. Los focos usan el director de CONFIG.luces.
+   */
+  tuberias: {
+    nombre: 'NIVEL 2 · "SALA DE CALDERAS"',
+    fugaY: 0.45,
+    anchoMedio: 1.25,
+    suelo: 1.45,
+    techo: -1.35,
+    cerca: 0.35,
+    fondo: 24,
+    rodajas: 48,
+    rodajasMovil: 36,
+    /** Pilastras de la pared izquierda: cada cuánto, cuánto sobresalen y su grosor */
+    pilastras: { separacion: 3.6, saliente: 0.28, grosor: 0.55 },
+    /** Juntas de los bloques de hormigón (altura) */
+    bloque: 0.32,
+    /** Tuberías: y = altura del centro, r = radio, pared = 'izq' | 'der', color [r, g, b] */
+    tubos: [
+      { y: 1.05, r: 0.22, pared: 'der', color: [96, 92, 66] },
+      { y: 0.55, r: 0.2, pared: 'der', color: [104, 84, 58] },
+      { y: -0.2, r: 0.06, pared: 'der', color: [112, 58, 30] },
+      { y: -0.45, r: 0.035, pared: 'der', color: [180, 184, 184] },
+      { y: -0.7, r: 0.06, pared: 'der', color: [112, 58, 30] },
+      { y: -1.05, r: 0.17, pared: 'der', color: [86, 90, 84] },
+      { y: -1.2, r: 0.09, pared: 'izq', color: [104, 56, 32] },
+    ],
+    /** Abrazaderas de las tuberías */
+    abrazaderas: 2.4,
+    /** Fluorescentes del techo, pegados a la pared derecha */
+    luces: { separacion: 4.5, x: 0.55, largo: 1.1, ancho: 0.09, filas: 6 },
+    pasoM: 0.5,
+    suavizadoPaso: 7,
+  },
+
+  /**
+   * Monstruo del Nivel 2. Solo ronda con la cordura bajo `umbralCordura`; cuanto más baja, más a menudo.
+   * Fases: lejos → cerca (aviso) → encima (no puedes dar un paso) → se va.
+   * Solo cuentan tus clics de caminar: los vagabundos no le importan.
+   */
+  monstruo: {
+    umbralCordura: 40,
+    /** Segundos entre visitas justo bajo el umbral; con cordura 0 se acorta a la mitad */
+    intervaloS: [35, 70],
+    lejosMs: [5000, 8000],
+    cercaMs: [3500, 5000],
+    encimaMs: [3500, 5500],
+    seVaMs: 3500,
+    /** Cordura que quita si das un paso con él encima */
+    castigo: 30,
+    /** Cordura que devuelve si aguantas quieto */
+    premio: 8,
+  },
+
+  /**
+   * Nivel 2: con poca cordura los controles se desvanecen (siguen ahí: se pueden pulsar a ciegas).
+   * Cada uno empieza a irse en `desde` y desaparece del todo en `hasta` (cordura).
+   */
+  desvanecer: [
+    { sel: '#btn-zap', desde: 75, hasta: 50 },
+    { sel: '#btn-vag', desde: 65, hasta: 40 },
+    { sel: '#noclip-wrap', desde: 55, hasta: 30 },
+    { sel: '.menu', desde: 50, hasta: 25 },
+    { sel: '.contador', desde: 45, hasta: 18 },
+    { sel: '#btn-caminar', desde: 40, hasta: 14 },
+    { sel: '.cordura-label', desde: 32, hasta: 8 },
+    { sel: '.barra', desde: 32, hasta: 8 },
+    { sel: '.drenaje', desde: 32, hasta: 8 },
+    { sel: '#btn-agua', desde: 20, hasta: 2 },
+  ],
+
+  /** Pasillo oscuro: la salida del Nivel 1 al 2. Aparece tras estos pasos dados en el Nivel 1 */
+  pasilloOscuro: {
+    pasosNivel1: 30_000,
   },
 
   /** Niveles con imagen: cada paso acerca la cámara; al pasar de `maximo` la cinta salta y vuelve a 1 */

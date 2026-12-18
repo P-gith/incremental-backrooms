@@ -126,6 +126,29 @@ export const EVENTOS: Evento[] = [
     texto: 'Aquí el aire es más frío y las luces fallan de otra manera. Esto ya no es el vestíbulo.',
   },
   {
+    id: 'pasillo-oscuro',
+    cuando: (s) => s.nivel === 1 && s.pasosNivel >= CONFIG.pasilloOscuro.pasosNivel1,
+    texto: 'Entre dos columnas, donde debería seguir el almacén, hay un pasillo sin luz. Sale aire caliente. Huele a óxido.',
+  },
+  {
+    id: 'nivel2',
+    cuando: (s) => s.nivel >= 2,
+    texto: 'Tuberías por todas partes. Algunas están calientes. Otras laten, como si algo corriera por dentro.',
+  },
+  {
+    id: 'nota-quieto',
+    cuando: (s) => s.nivel >= 2 && s.pasosNivel >= 150,
+    nota: true,
+    texto:
+      '"Si lo oyes acercarse por los tubos, no corras. No andes. No hagas nada. No ve: escucha. Cuando pase de largo, sigue." La letra tiembla al final.',
+  },
+  {
+    id: 'nota-botones',
+    cuando: (s) => s.nivel >= 2 && s.cordura <= 45,
+    nota: true,
+    texto: '"Aquí abajo se te olvida dónde están las cosas. No se van. Solo dejas de verlas. Tócalas igual."',
+  },
+  {
     id: 'noclip5',
     cuando: (s) => s.noclips >= 5,
     texto: 'Atravesar ya no duele. Eso es lo que más miedo da.',
@@ -182,6 +205,26 @@ export const TEXTOS_PUERTA = {
   cruce: ['La puerta se abre hacia dentro de ti.', 'El zumbido se queda atrás.', 'Huele a hormigón mojado.'],
   /** Aviso en el registro cuando empieza un apagón del Nivel 0 */
   apagon: 'Las luces se apagan todas a la vez. Bajo la puerta asoma una rendija que no es luz.',
+};
+
+/** Textos del pasillo oscuro que lleva del Nivel 1 al 2 */
+export const TEXTOS_PASILLO_OSCURO = {
+  nombre: 'Un pasillo sin luz',
+  info: 'Del fondo llega calor. Y un goteo, muy lejos.',
+  cruce: ['Las paredes se estrechan hasta rozarte los hombros.', 'Algo hierve dentro de las tuberías.', 'Hace calor. Demasiado.'],
+};
+
+/** Lo que se lee (en el subtítulo) en cada fase del monstruo del Nivel 2 */
+export const TEXTOS_MONSTRUO = {
+  lejos: [
+    'Algo se arrastra dentro de las tuberías. Lejos. Por ahora.',
+    'Un golpe metálico, muy al fondo. Luego otro. Más cerca.',
+    'Las tuberías vibran. Algo grande se mueve por ellas.',
+  ],
+  cerca: ['Se acerca. No te muevas.', 'Está cerca. Quieto.', 'No camines. No camines. No camines.'],
+  encima: 'ESTÁ AQUÍ. NO TE MUEVAS.',
+  castigo: ['Te ha oído.', 'Diste un paso. Lo sabe.', 'El metal grita. Algo te ha tocado la nuca.'],
+  superado: ['Pasa de largo. Las tuberías vuelven a gotear.', 'Se aleja. Respiras por primera vez en un rato.'],
 };
 
 /** Frases sueltas que aparecen cuando la cordura está baja */
