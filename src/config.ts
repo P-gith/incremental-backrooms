@@ -1,5 +1,7 @@
 // Todos los números de balance en un solo sitio, para ajustarlos fácil.
 
+import { L } from './idioma';
+
 export const CONFIG = {
   /** Cada cuántos ms se guarda la partida automáticamente */
   autosaveMs: 10_000,
@@ -198,7 +200,7 @@ export const CONFIG = {
    */
   niveles: {
     1: {
-      nombre: 'NIVEL 1 · "ZONA HABITABLE"',
+      nombre: L('NIVEL 1 · "ZONA HABITABLE"', 'LEVEL 1 · "HABITABLE ZONE"'),
       imagen: 'img/nivel1.jpg',
       imagenOscura: 'img/nivel1-oscuro.jpg',
       focos: [
@@ -280,7 +282,7 @@ export const CONFIG = {
    * Medidas en metros, igual que CONFIG.pasillo. Los focos usan el director de CONFIG.luces.
    */
   tuberias: {
-    nombre: 'NIVEL 2 · "SALA DE CALDERAS"',
+    nombre: L('NIVEL 2 · "SALA DE CALDERAS"', 'LEVEL 2 · "BOILER ROOM"'),
     fugaY: 0.45,
     anchoMedio: 1.25,
     suelo: 1.45,

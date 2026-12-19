@@ -1,6 +1,6 @@
 # Backrooms Idle: contexto del proyecto
 
-Juego incremental (idle/clicker) web ambientado en las Backrooms. El dueño del proyecto habla español: responde en español y escribe los textos del juego en español.
+Juego incremental (idle/clicker) web ambientado en las Backrooms. El dueño del proyecto habla español: responde en español y escribe los textos del juego en español, siempre con su traducción al inglés (`L(es, en)`, ver `idioma.ts`).
 
 ## Stack y despliegue
 
@@ -35,6 +35,7 @@ Idea central: **el número que sube es lo perdido que estás**, no el dinero. El
 | `src/game.ts` | Lógica pura: fórmulas, acciones, `tick(dt)`, progreso offline. Sin DOM. |
 | `src/story.ts` | Eventos narrativos (`EVENTOS`), notas (`nota: true`) y `SUSURROS` |
 | `src/ui.ts` | HTML, `render()`, `log()` (también lo muestra como subtítulo abajo), efectos de cordura baja (`efectosLocura`), cajón de Mapa/Registro (`abrirCajon`), sensación de juego: `efectoPaso` (huella, "+N", balanceo de cámara, el pasillo avanza), `golpeVHS` (sacudida de cinta en sustos, apagones y cruces) y `actualizarRec` (contador de la cinta) |
+| `src/idioma.ts` | Idioma (español/inglés): `IDIOMA` se decide al arrancar (`?lang=` en la URL, lo guardado en los ajustes o el idioma del navegador) y `L('texto', 'text')` devuelve el del idioma actual. `cambiarIdioma` guarda y recarga la página. Selector ES · EN arriba a la derecha. **Todo texto nuevo del juego va con `L(es, en)`.** |
 | `src/save.ts` | `guardar` / `cargar` / `borrar`, y ajustes de sonido aparte (`backrooms-idle-ajustes`, sobreviven a "Borrar partida") |
 | `src/audio.ts` | Audio ambiental con Web Audio API: música en bucle que se degrada con la cordura (lowpass, cortes) y estática en ráfagas sueltas bajo el umbral, nunca en bucle. Cada nivel tiene su pista (`musicaPorNivel`, fundido al cambiar) y el Nivel 1 un susto único cuando la cordura cae bajo `susto.umbral` (se rearma al recuperarla). Se inicia en el primer clic de Caminar. Valores en `CONFIG.audio`. |
 | `src/luces.ts` | Escena de fondo de un nivel: clase `Iluminacion` (canvas + imagen normal + capa oscura + focos) con `apagar(i)`, `encender(i)`, `parpadear(i, ms)`, `apagon()` y `actualizar(cordura)`, que hace de director (los focos fallan más cuanto menos cordura). Avisa de los apagones totales con `alCambiarApagon`, que `main.ts` conecta a `apagonAudio`. Imágenes y focos de cada nivel en `CONFIG.niveles`; tiempos en `CONFIG.luces`. Referencia original: `docs/demo-luces.html`. |

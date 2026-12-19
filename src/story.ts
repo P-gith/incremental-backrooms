@@ -1,4 +1,5 @@
 import { CONFIG } from './config';
+import { L } from './idioma';
 import type { GameState, MejoraId } from './state';
 
 export interface Evento {
@@ -13,89 +14,89 @@ export const EVENTOS: Evento[] = [
   {
     id: 'inicio',
     cuando: () => true,
-    texto: 'Te despiertas sobre una moqueta húmeda. Huele a humedad vieja. Las luces zumban.',
+    texto: L('Te despiertas sobre una moqueta húmeda. Huele a humedad vieja. Las luces zumban.', 'You wake up on damp carpet. It smells of old mildew. The lights hum.'),
   },
   {
     id: 'pasos10',
     cuando: (s) => s.pasosTotales >= 10,
-    texto: 'Todos los pasillos se parecen. Juras que esa mancha ya la viste.',
+    texto: L('Todos los pasillos se parecen. Juras que esa mancha ya la viste.', 'Every hallway looks the same. You swear you have seen that stain before.'),
   },
   {
     id: 'agua1',
     cuando: (s) => s.agua >= 1,
-    texto: 'Una botella sin etiqueta. Huele a almendras. Algo te dice que es segura.',
+    texto: L('Una botella sin etiqueta. Huele a almendras. Algo te dice que es segura.', 'A bottle with no label. It smells of almonds. Something tells you it’s safe.'),
   },
   {
     id: 'nota1',
     cuando: (s) => s.pasosTotales >= 50,
     nota: true,
-    texto: '"Si encuentras esto: no sigas el zumbido. El zumbido te sigue a ti." — sin firma',
+    texto: L('"Si encuentras esto: no sigas el zumbido. El zumbido te sigue a ti." — sin firma', '"If you find this: don’t follow the hum. The hum follows you." — unsigned'),
   },
   {
     id: 'vag1',
     cuando: (s) => s.vagabundos >= 1,
-    texto: 'Alguien más. No habla, pero camina contigo. Es mejor que estar solo.',
+    texto: L('Alguien más. No habla, pero camina contigo. Es mejor que estar solo.', 'Someone else. They don’t speak, but they walk with you. It’s better than being alone.'),
   },
   {
     id: 'cordura50',
     cuando: (s) => s.cordura <= 50,
-    texto: 'El zumbido cambia de tono cuando dejas de prestar atención.',
+    texto: L('El zumbido cambia de tono cuando dejas de prestar atención.', 'The hum changes pitch when you stop paying attention.'),
   },
   {
     id: 'nota2',
     cuando: (s) => s.pasosTotales >= 500,
     nota: true,
-    texto: '"Día 40 (creo). Conté 3.000 pasos en línea recta y volví al mismo sitio."',
+    texto: L('"Día 40 (creo). Conté 3.000 pasos en línea recta y volví al mismo sitio."', '"Day 40 (I think). I counted 3,000 steps in a straight line and ended up in the same place."'),
   },
   {
     id: 'cordura20',
     cuando: (s) => s.cordura <= 20,
-    texto: 'Las paredes respiran. No, no respiran. ¿Verdad?',
+    texto: L('Las paredes respiran. No, no respiran. ¿Verdad?', 'The walls are breathing. No, they aren’t. Right?'),
   },
   {
     id: 'vag10',
     cuando: (s) => s.vagabundos >= 10,
-    texto: 'Ya son diez. Ninguno recuerda cómo llegó. Uno se parece demasiado a ti.',
+    texto: L('Ya son diez. Ninguno recuerda cómo llegó. Uno se parece demasiado a ti.', 'Ten of them now. None of them remember how they got here. One looks too much like you.'),
   },
   {
     id: 'nota3',
     cuando: (s) => s.pasosTotales >= 5_000,
     nota: true,
-    texto: '"La letra de estas notas es igual a la mía. No recuerdo haberlas escrito."',
+    texto: L('"La letra de estas notas es igual a la mía. No recuerdo haberlas escrito."', '"The handwriting on these notes is the same as mine. I don’t remember writing them."'),
   },
   {
     id: 'puerta',
     cuando: (s) => s.nivel === 0 && s.pasosTotales >= CONFIG.puerta.pasosAparece,
-    texto: 'Entre dos pasillos idénticos hay una puerta que antes no estaba. No tiene pomo. No tiene bisagras.',
+    texto: L('Entre dos pasillos idénticos hay una puerta que antes no estaba. No tiene pomo. No tiene bisagras.', 'Between two identical hallways there is a door that wasn’t there before. No knob. No hinges.'),
   },
   {
     id: 'pasos20k',
     cuando: (s) => s.pasosTotales >= 20_000,
-    texto: 'Una pared parpadea, como si no estuviera del todo ahí. Si empujas lo bastante fuerte, quizá ceda.',
+    texto: L('Una pared parpadea, como si no estuviera del todo ahí. Si empujas lo bastante fuerte, quizá ceda.', 'A wall flickers, as if it weren’t quite there. If you push hard enough, it might give.'),
   },
 
   // ---- Después del primer no-clip ----
   {
     id: 'noclip1',
     cuando: (s) => s.noclips >= 1,
-    texto: 'Al otro lado de la pared… la misma moqueta. El mismo zumbido. Pero en el bolsillo llevas algo que brilla y no pesa nada.',
+    texto: L('Al otro lado de la pared… la misma moqueta. El mismo zumbido. Pero en el bolsillo llevas algo que brilla y no pesa nada.', 'On the other side of the wall… the same carpet. The same hum. But in your pocket there is something that glows and weighs nothing.'),
   },
   {
     id: 'nota4',
     cuando: (s) => s.noclips >= 1 && s.pasosTotales >= 1_000,
     nota: true,
-    texto: '"Los fragmentos no son de aquí. Por eso queman al tocarlos. Por eso los guardo."',
+    texto: L('"Los fragmentos no son de aquí. Por eso queman al tocarlos. Por eso los guardo."', '"The fragments aren’t from here. That is why they burn to the touch. That is why I keep them."'),
   },
   {
     id: 'ecos1',
     cuando: (s) => s.noclips >= 1 && (s.mejoras.ecos ?? 0) >= 1 && s.vagabundos >= 1,
-    texto: 'Los vagabundos que te esperaban al llegar no te miran a los ojos. Andan exactamente como tú.',
+    texto: L('Los vagabundos que te esperaban al llegar no te miran a los ojos. Andan exactamente como tú.', 'The wanderers who were waiting when you arrived won’t meet your eyes. They walk exactly like you.'),
   },
   {
     id: 'nota5',
     cuando: (s) => s.noclips >= 2 && s.pasosTotales >= 5_000,
     nota: true,
-    texto: '"Tercera vez que cruzo. O cuarta. La mancha de la moqueta tiene ahora la forma de mi mano."',
+    texto: L('"Tercera vez que cruzo. O cuarta. La mancha de la moqueta tiene ahora la forma de mi mano."', '"Third time crossing. Or fourth. The stain on the carpet is shaped like my hand now."'),
   },
 
   // ---- Pistas de la puerta: una por No-clip. Las tres juntas dicen cómo abrirla. ----
@@ -104,54 +105,54 @@ export const EVENTOS: Evento[] = [
     cuando: (s) => s.noclips >= 1 && s.vistos.includes('puerta') && s.pasosTotales >= 3_000,
     nota: true,
     texto:
-      '"Hay una puerta a quince mil pasos de la primera mancha. No se abre para quien acaba de llegar. Crucé la pared una vez y seguía sin abrirse."',
+      L('"Hay una puerta a quince mil pasos de la primera mancha. No se abre para quien acaba de llegar. Crucé la pared una vez y seguía sin abrirse."', '"There is a door fifteen thousand steps from the first stain. It doesn’t open for those who just arrived. I crossed the wall once and it still wouldn’t open."'),
   },
   {
     id: 'pista2',
     cuando: (s) => s.noclips >= 2 && s.vistos.includes('puerta') && s.pasosTotales >= 8_000,
     nota: true,
     texto:
-      '"Dos veces al otro lado. La puerta ya me mira distinto. Pegué la oreja: detrás no zumba nada. Creo que lo que la cierra es la luz."',
+      L('"Dos veces al otro lado. La puerta ya me mira distinto. Pegué la oreja: detrás no zumba nada. Creo que lo que la cierra es la luz."', '"Twice through to the other side. The door looks at me differently now. I put my ear to it: nothing hums behind it. I think what keeps it shut is the light."'),
   },
   {
     id: 'pista3',
     cuando: (s) => s.noclips >= 3 && s.vistos.includes('puerta') && s.pasosTotales >= 2_000,
     nota: true,
     texto:
-      '"Tres. Ya basta. Ahora tienen que irse las luces, y solo se van si se te va la cabeza: deja el agua. Cuando todo quede negro, empuja." La letra es la tuya.',
+      L('"Tres. Ya basta. Ahora tienen que irse las luces, y solo se van si se te va la cabeza: deja el agua. Cuando todo quede negro, empuja." La letra es la tuya.', '"Three. Enough. Now the lights have to go, and they only go if your mind does: stop drinking the water. When everything turns black, push." The handwriting is yours.'),
   },
   {
     id: 'nivel1',
     cuando: (s) => s.nivel >= 1,
-    texto: 'Aquí el aire es más frío y las luces fallan de otra manera. Esto ya no es el vestíbulo.',
+    texto: L('Aquí el aire es más frío y las luces fallan de otra manera. Esto ya no es el vestíbulo.', 'The air is colder here and the lights fail differently. This isn’t the lobby anymore.'),
   },
   {
     id: 'pasillo-oscuro',
     cuando: (s) => s.nivel === 1 && s.pasosNivel >= CONFIG.pasilloOscuro.pasosNivel1,
-    texto: 'Entre dos columnas, donde debería seguir el almacén, hay un pasillo sin luz. Sale aire caliente. Huele a óxido.',
+    texto: L('Entre dos columnas, donde debería seguir el almacén, hay un pasillo sin luz. Sale aire caliente. Huele a óxido.', 'Between two pillars, where the warehouse should go on, there is an unlit corridor. Warm air comes out of it. It smells of rust.'),
   },
   {
     id: 'nivel2',
     cuando: (s) => s.nivel >= 2,
-    texto: 'Tuberías por todas partes. Algunas están calientes. Otras laten, como si algo corriera por dentro.',
+    texto: L('Tuberías por todas partes. Algunas están calientes. Otras laten, como si algo corriera por dentro.', 'Pipes everywhere. Some are hot. Others throb, as if something were running through them.'),
   },
   {
     id: 'nota-quieto',
     cuando: (s) => s.nivel >= 2 && s.pasosNivel >= 150,
     nota: true,
     texto:
-      '"Si lo oyes acercarse por los tubos, no corras. No andes. No hagas nada. No ve: escucha. Cuando pase de largo, sigue." La letra tiembla al final.',
+      L('"Si lo oyes acercarse por los tubos, no corras. No andes. No hagas nada. No ve: escucha. Cuando pase de largo, sigue." La letra tiembla al final.', '"If you hear it coming through the pipes, don’t run. Don’t walk. Do nothing. It doesn’t see: it listens. When it passes, keep going." The handwriting shakes at the end.'),
   },
   {
     id: 'nota-botones',
     cuando: (s) => s.nivel >= 2 && s.cordura <= 45,
     nota: true,
-    texto: '"Aquí abajo se te olvida dónde están las cosas. No se van. Solo dejas de verlas. Tócalas igual."',
+    texto: L('"Aquí abajo se te olvida dónde están las cosas. No se van. Solo dejas de verlas. Tócalas igual."', '"Down here you forget where things are. They don’t leave. You just stop seeing them. Touch them anyway."'),
   },
   {
     id: 'noclip5',
     cuando: (s) => s.noclips >= 5,
-    texto: 'Atravesar ya no duele. Eso es lo que más miedo da.',
+    texto: L('Atravesar ya no duele. Eso es lo que más miedo da.', 'Crossing doesn’t hurt anymore. That’s the scariest part.'),
   },
 ];
 
@@ -161,78 +162,74 @@ export const EVENTOS: Evento[] = [
  * Si cambias el umbral de un evento de arriba, cambia también su hito.
  */
 export const HITOS: { id: string; pasos: number | null; texto: string }[] = [
-  { id: 'papel', pasos: 500, texto: 'Papel arrugado junto a un enchufe' },
-  { id: 'letra', pasos: 5_000, texto: 'Más papeles. La misma letra' },
-  { id: 'puerta', pasos: CONFIG.puerta.pasosAparece, texto: 'Una puerta sin pomo' },
-  { id: 'pared', pasos: CONFIG.noclip.pasosMin, texto: 'Una pared que no está del todo ahí' },
-  { id: 'mas-alla', pasos: null, texto: 'Más allá de lo dibujado' },
+  { id: 'papel', pasos: 500, texto: L('Papel arrugado junto a un enchufe', 'Crumpled paper next to an outlet') },
+  { id: 'letra', pasos: 5_000, texto: L('Más papeles. La misma letra', 'More papers. The same handwriting') },
+  { id: 'puerta', pasos: CONFIG.puerta.pasosAparece, texto: L('Una puerta sin pomo', 'A door with no knob') },
+  { id: 'pared', pasos: CONFIG.noclip.pasosMin, texto: L('Una pared que no está del todo ahí', 'A wall that isn’t quite there') },
+  { id: 'mas-alla', pasos: null, texto: L('Más allá de lo dibujado', 'Beyond what is drawn') },
 ];
 
 /** Nombre y descripción de cada mejora permanente. `v` es el valor por nivel de config.ts */
 export const TEXTOS_MEJORAS: Record<MejoraId, { nombre: string; efecto: (v: number) => string }> = {
-  memoria: { nombre: 'Memoria muscular', efecto: (v) => `+${Math.round(v * 100)}% pasos` },
-  piel: { nombre: 'Piel de moqueta', efecto: (v) => `−${Math.round(v * 100)}% pérdida de cordura` },
-  olfato: { nombre: 'Olfato de almendra', efecto: (v) => `+${Math.round(v * 100)}% agua encontrada` },
-  mapa: { nombre: 'Mapa a medio dibujar', efecto: (v) => `−${Math.round(v * 100)}% coste de vagabundos` },
-  ecos: { nombre: 'Ecos', efecto: (v) => `+${v} vagabundos al empezar` },
+  memoria: { nombre: L('Memoria muscular', 'Muscle memory'), efecto: (v) => L(`+${Math.round(v * 100)}% pasos`, `+${Math.round(v * 100)}% steps`) },
+  piel: { nombre: L('Piel de moqueta', 'Carpet skin'), efecto: (v) => L(`−${Math.round(v * 100)}% pérdida de cordura`, `−${Math.round(v * 100)}% sanity loss`) },
+  olfato: { nombre: L('Olfato de almendra', 'Almond nose'), efecto: (v) => L(`+${Math.round(v * 100)}% agua encontrada`, `+${Math.round(v * 100)}% water found`) },
+  mapa: { nombre: L('Mapa a medio dibujar', 'Half-drawn map'), efecto: (v) => L(`−${Math.round(v * 100)}% coste de vagabundos`, `−${Math.round(v * 100)}% wanderer cost`) },
+  ecos: { nombre: L('Ecos', 'Echoes'), efecto: (v) => L(`+${v} vagabundos al empezar`, `+${v} wanderers at the start`) },
 };
 
 /** Lo que se ve mientras atraviesas la pared */
-export const TEXTO_NOCLIP = ['La pared cede como agua tibia.', 'Caes hacia ningún lado.', 'Hueles a moqueta húmeda.'];
+export const TEXTO_NOCLIP = L(['La pared cede como agua tibia.', 'Caes hacia ningún lado.', 'Hueles a moqueta húmeda.'], ['The wall gives way like warm water.', 'You fall toward nowhere.', 'You smell damp carpet.']);
 
 /** Textos de la puerta al Nivel 1 */
 export const TEXTOS_PUERTA = {
-  nombre: 'Una puerta sin pomo',
+  nombre: L('Una puerta sin pomo', 'A door with no knob'),
   /** Mensaje con la puerta cerrada, según los No-clips hechos (0, 1, 2…). Se usa el último si hay más. */
   cerrada: [
-    'La puerta no reconoce tu forma. Aún eres demasiado real.',
-    'La puerta no reconoce tu forma. Aún eres real. Algo menos que antes.',
-    'La puerta casi reconoce tu forma. Queda poco de ti a este lado.',
+    L('La puerta no reconoce tu forma. Aún eres demasiado real.', 'The door doesn’t recognize your shape. You are still too real.'),
+    L('La puerta no reconoce tu forma. Aún eres real. Algo menos que antes.', 'The door doesn’t recognize your shape. You are still real. A little less than before.'),
+    L('La puerta casi reconoce tu forma. Queda poco de ti a este lado.', 'The door almost recognizes your shape. Not much of you is left on this side.'),
   ],
   /** Con los No-clips cumplidos pero las luces encendidas */
-  conLuz: 'La puerta te reconoce. Pero no se abre mientras la luz mire.',
+  conLuz: L('La puerta te reconoce. Pero no se abre mientras la luz mire.', 'The door recognizes you. But it won’t open while the light is watching.'),
   /** A oscuras, sin los No-clips cumplidos */
-  oscuraSinReconocer: 'En la oscuridad la puerta parece más cerca. Sigue sin reconocerte.',
+  oscuraSinReconocer: L('En la oscuridad la puerta parece más cerca. Sigue sin reconocerte.', 'In the dark the door seems closer. It still doesn’t recognize you.'),
   /** A oscuras y lista para abrirse */
-  abierta: 'En la oscuridad, la puerta respira. Empuja.',
+  abierta: L('En la oscuridad, la puerta respira. Empuja.', 'In the dark, the door breathes. Push.'),
   /** Lo que pasa al tocarla cuando no se abre (sale en el registro) */
   golpes: [
-    'Empujas. La madera está tibia, como si alguien acabara de apoyarse al otro lado.',
-    'Llamas con los nudillos. El zumbido responde con el mismo ritmo.',
-    'Pegas la oreja. Nada. Ni siquiera el zumbido.',
+    L('Empujas. La madera está tibia, como si alguien acabara de apoyarse al otro lado.', 'You push. The wood is warm, as if someone had just leaned against the other side.'),
+    L('Llamas con los nudillos. El zumbido responde con el mismo ritmo.', 'You knock. The hum answers with the same rhythm.'),
+    L('Pegas la oreja. Nada. Ni siquiera el zumbido.', 'You put your ear to it. Nothing. Not even the hum.'),
   ],
   /** Lo que se ve mientras la cruzas */
-  cruce: ['La puerta se abre hacia dentro de ti.', 'El zumbido se queda atrás.', 'Huele a hormigón mojado.'],
+  cruce: L(['La puerta se abre hacia dentro de ti.', 'El zumbido se queda atrás.', 'Huele a hormigón mojado.'], ['The door opens inward, into you.', 'The hum stays behind.', 'It smells of wet concrete.']),
   /** Aviso en el registro cuando empieza un apagón del Nivel 0 */
-  apagon: 'Las luces se apagan todas a la vez. Bajo la puerta asoma una rendija que no es luz.',
+  apagon: L('Las luces se apagan todas a la vez. Bajo la puerta asoma una rendija que no es luz.', 'The lights all go out at once. Under the door there is a gap that isn’t light.'),
 };
 
 /** Textos del pasillo oscuro que lleva del Nivel 1 al 2 */
 export const TEXTOS_PASILLO_OSCURO = {
-  nombre: 'Un pasillo sin luz',
-  info: 'Del fondo llega calor. Y un goteo, muy lejos.',
-  cruce: ['Las paredes se estrechan hasta rozarte los hombros.', 'Algo hierve dentro de las tuberías.', 'Hace calor. Demasiado.'],
+  nombre: L('Un pasillo sin luz', 'An unlit corridor'),
+  info: L('Del fondo llega calor. Y un goteo, muy lejos.', 'Heat rises from the far end. And a dripping, very far away.'),
+  cruce: L(['Las paredes se estrechan hasta rozarte los hombros.', 'Algo hierve dentro de las tuberías.', 'Hace calor. Demasiado.'], ['The walls narrow until they brush your shoulders.', 'Something is boiling inside the pipes.', 'It’s hot. Too hot.']),
 };
 
 /** Lo que se lee (en el subtítulo) en cada fase del monstruo del Nivel 2 */
 export const TEXTOS_MONSTRUO = {
   lejos: [
-    'Algo se arrastra dentro de las tuberías. Lejos. Por ahora.',
-    'Un golpe metálico, muy al fondo. Luego otro. Más cerca.',
-    'Las tuberías vibran. Algo grande se mueve por ellas.',
+    L('Algo se arrastra dentro de las tuberías. Lejos. Por ahora.', 'Something drags itself through the pipes. Far away. For now.'),
+    L('Un golpe metálico, muy al fondo. Luego otro. Más cerca.', 'A metallic bang, far off. Then another. Closer.'),
+    L('Las tuberías vibran. Algo grande se mueve por ellas.', 'The pipes vibrate. Something big is moving through them.'),
   ],
-  cerca: ['Se acerca. No te muevas.', 'Está cerca. Quieto.', 'No camines. No camines. No camines.'],
-  encima: 'ESTÁ AQUÍ. NO TE MUEVAS.',
-  castigo: ['Te ha oído.', 'Diste un paso. Lo sabe.', 'El metal grita. Algo te ha tocado la nuca.'],
-  superado: ['Pasa de largo. Las tuberías vuelven a gotear.', 'Se aleja. Respiras por primera vez en un rato.'],
+  cerca: L(['Se acerca. No te muevas.', 'Está cerca. Quieto.', 'No camines. No camines. No camines.'], ['It’s coming. Don’t move.', 'It’s close. Stay still.', 'Don’t walk. Don’t walk. Don’t walk.']),
+  encima: L('ESTÁ AQUÍ. NO TE MUEVAS.', 'IT IS HERE. DO NOT MOVE.'),
+  castigo: L(['Te ha oído.', 'Diste un paso. Lo sabe.', 'El metal grita. Algo te ha tocado la nuca.'], ['It heard you.', 'You took a step. It knows.', 'The metal screams. Something touched the back of your neck.']),
+  superado: L(['Pasa de largo. Las tuberías vuelven a gotear.', 'Se aleja. Respiras por primera vez en un rato.'], ['It passes by. The pipes start dripping again.', 'It moves away. You breathe for the first time in a while.']),
 };
 
 /** Frases sueltas que aparecen cuando la cordura está baja */
-export const SUSURROS = [
-  'no estás solo',
-  'ya caminaste por aquí',
-  'date la vuelta',
-  'NO TE DES LA VUELTA',
-  'cuántos pasos llevas',
-  'el zumbido sabe tu nombre',
-];
+export const SUSURROS = L(
+  ['no estás solo', 'ya caminaste por aquí', 'date la vuelta', 'NO TE DES LA VUELTA', 'cuántos pasos llevas', 'el zumbido sabe tu nombre'],
+  ['you are not alone', 'you walked here before', 'turn around', 'DON’T TURN AROUND', 'how many steps now', 'the hum knows your name'],
+);

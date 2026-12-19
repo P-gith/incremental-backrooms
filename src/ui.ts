@@ -15,10 +15,11 @@ import {
   pasosPorSegundo,
   pasilloOscuroVisible,
 } from './game';
+import { IDIOMA, IDIOMAS, L } from './idioma';
 import { type GameState, MEJORA_IDS } from './state';
 import { SUSURROS, TEXTO_NOCLIP, TEXTOS_MEJORAS, TEXTOS_PASILLO_OSCURO, TEXTOS_PUERTA } from './story';
 
-const NOMBRE_NIVEL_0 = 'NIVEL 0 · "EL VESTÍBULO"';
+const NOMBRE_NIVEL_0 = L('NIVEL 0 · "EL VESTÍBULO"', 'LEVEL 0 · "THE LOBBY"');
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
@@ -40,23 +41,29 @@ export function montarUI(root: HTMLElement): void {
         <div class="hud-esquina">
           <p class="rec"><span class="rec-punto">●</span> REC <span id="rec-tiempo">0:00:00</span></p>
           <p class="nivel" id="nivel-nombre">${NOMBRE_NIVEL_0}</p>
-          <p class="fragmentos" id="fragmentos-wrap" hidden>◇ <span id="fragmentos">0</span> <small>Fragmentos</small></p>
+          <p class="fragmentos" id="fragmentos-wrap" hidden>◇ <span id="fragmentos">0</span> <small>${L('Fragmentos', 'Fragments')}</small></p>
         </div>
 
         <header class="contador">
           <h1 id="pasos">0</h1>
-          <p class="sub"><span id="pps">0</span> pasos/s</p>
-          <p class="totales"><span id="totales">0</span> en esta vuelta<span id="historicos-wrap" hidden> · <span id="historicos">0</span> en total</span></p>
+          <p class="sub"><span id="pps">0</span> ${L('pasos/s', 'steps/s')}</p>
+          <p class="totales"><span id="totales">0</span> ${L('en esta vuelta', 'this loop')}<span id="historicos-wrap" hidden> · <span id="historicos">0</span> ${L('en total', 'in total')}</span></p>
         </header>
 
         <div class="hud-esquina der">
           <div class="sonido">
-            <button id="btn-silencio" class="link" aria-pressed="false">Sonido: sí</button>
-            <input id="volumen" type="range" min="0" max="100" step="1" aria-label="Volumen general" />
+            <button id="btn-silencio" class="link" aria-pressed="false"></button>
+            <input id="volumen" type="range" min="0" max="100" step="1" aria-label="${L('Volumen general', 'Master volume')}" />
           </div>
-          <nav class="menu" aria-label="Secciones">
-            <button data-panel="progreso" aria-expanded="false">Mapa</button>
-            <button data-panel="registro" aria-expanded="false">Registro</button>
+          <div class="idiomas" role="group" aria-label="${L('Idioma', 'Language')}">
+            ${IDIOMAS.map(
+              (i) =>
+                `<button class="link" data-idioma="${i.id}" lang="${i.id}" title="${i.nombre}" aria-pressed="${i.id === IDIOMA}">${i.corto}</button>`,
+            ).join('<span aria-hidden="true">·</span>')}
+          </div>
+          <nav class="menu" aria-label="${L('Secciones', 'Sections')}">
+            <button data-panel="progreso" aria-expanded="false">${L('Mapa', 'Map')}</button>
+            <button data-panel="registro" aria-expanded="false">${L('Registro', 'Log')}</button>
           </nav>
         </div>
       </div>
@@ -77,33 +84,33 @@ export function montarUI(root: HTMLElement): void {
 
       <div class="hud-inf">
         <section class="cordura">
-          <div class="cordura-label"><span>CORDURA</span><span id="cordura-num">100%</span></div>
+          <div class="cordura-label"><span>${L('CORDURA', 'SANITY')}</span><span id="cordura-num">100%</span></div>
           <div class="barra"><div id="cordura-barra"></div></div>
           <p class="drenaje" id="drenaje"></p>
           <button id="btn-agua" class="tarjeta botella">
-            <strong>Agua de almendra <em>×<b id="agua">0</b></em></strong>
-            <span>Beber · +${CONFIG.agua.curacion} cordura</span>
+            <strong>${L('Agua de almendra', 'Almond water')} <em>×<b id="agua">0</b></em></strong>
+            <span>${L('Beber', 'Drink')} · +${CONFIG.agua.curacion} ${L('cordura', 'sanity')}</span>
           </button>
         </section>
 
         <div class="centro-inf">
           <p class="subtitulo" id="subtitulo" aria-live="polite"></p>
-          <button id="btn-caminar" class="principal">Caminar <small id="ppc">+1</small></button>
-          <p class="pista">o haz clic en el pasillo</p>
+          <button id="btn-caminar" class="principal">${L('Caminar', 'Walk')} <small id="ppc">+1</small></button>
+          <p class="pista">${L('o haz clic en el pasillo', 'or click the hallway')}</p>
         </div>
 
         <section class="acciones tarjetas">
           <button id="btn-vag" class="tarjeta">
-            <strong>Vagabundo <em id="vag-n">0</em></strong>
-            <span><b id="vag-costo">0</b> pasos · camina ${CONFIG.vagabundo.pps}/s por ti</span>
+            <strong>${L('Vagabundo', 'Wanderer')} <em id="vag-n">0</em></strong>
+            <span><b id="vag-costo">0</b> ${L(`pasos · camina ${CONFIG.vagabundo.pps}/s por ti`, `steps · walks ${CONFIG.vagabundo.pps}/s for you`)}</span>
           </button>
           <button id="btn-zap" class="tarjeta">
-            <strong>Zapatos gastados <em id="zap-n">0</em></strong>
-            <span><b id="zap-costo">0</b> pasos · +${CONFIG.zapatos.bonusPorNivel} paso por clic</span>
+            <strong>${L('Zapatos gastados', 'Worn-out shoes')} <em id="zap-n">0</em></strong>
+            <span><b id="zap-costo">0</b> ${L(`pasos · +${CONFIG.zapatos.bonusPorNivel} paso por clic`, `steps · +${CONFIG.zapatos.bonusPorNivel} step per click`)}</span>
           </button>
           <div class="noclip" id="noclip-wrap" hidden>
             <button id="btn-noclip" class="tarjeta">
-              <strong>Atravesar la pared</strong>
+              <strong>${L('Atravesar la pared', 'Pass through the wall')}</strong>
               <span id="noclip-info"></span>
             </button>
           </div>
@@ -111,25 +118,25 @@ export function montarUI(root: HTMLElement): void {
       </div>
     </main>
 
-    <aside class="cajon" id="cajon" data-activo="progreso" hidden aria-label="Mapa y registro">
+    <aside class="cajon" id="cajon" data-activo="progreso" hidden aria-label="${L('Mapa y registro', 'Map and log')}">
       <div class="cajon-cab">
         <div class="pestanas" role="tablist">
-          <button role="tab" data-panel="progreso" aria-selected="true">Mapa</button>
-          <button role="tab" data-panel="registro">Registro</button>
+          <button role="tab" data-panel="progreso" aria-selected="true">${L('Mapa', 'Map')}</button>
+          <button role="tab" data-panel="registro">${L('Registro', 'Log')}</button>
         </div>
-        <button class="cerrar" id="cajon-cerrar" aria-label="Cerrar">✕</button>
+        <button class="cerrar" id="cajon-cerrar" aria-label="${L('Cerrar', 'Close')}">✕</button>
       </div>
 
       <div class="col" id="col-progreso">
-        <p class="vacio" id="progreso-vacio">Todavía no sabes dónde estás.</p>
+        <p class="vacio" id="progreso-vacio">${L('Todavía no sabes dónde estás.', 'You still don’t know where you are.')}</p>
 
         <section class="mapa" id="mapa-wrap" hidden>
-          <h2>Mapa a medio dibujar</h2>
+          <h2>${L('Mapa a medio dibujar', 'Half-drawn map')}</h2>
           <ol id="mapa"></ol>
         </section>
 
         <section class="tienda" id="tienda-wrap" hidden>
-          <h2>Lo que traes del otro lado <small>· por nivel</small></h2>
+          <h2>${L('Lo que traes del otro lado', 'What you bring from the other side')} <small>· ${L('por nivel', 'per level')}</small></h2>
           <div class="acciones">
             ${MEJORA_IDS.map(
               (id) => `
@@ -143,16 +150,16 @@ export function montarUI(root: HTMLElement): void {
       </div>
 
       <div class="col" id="col-registro" hidden>
-        <div class="sub-pestanas" role="tablist" aria-label="Registro y notas">
-          <button role="tab" data-lista="log" aria-selected="true">Registro</button>
-          <button role="tab" data-lista="diario" id="tab-diario" hidden>Notas <span id="notas-n">0</span></button>
+        <div class="sub-pestanas" role="tablist" aria-label="${L('Registro y notas', 'Log and notes')}">
+          <button role="tab" data-lista="log" aria-selected="true">${L('Registro', 'Log')}</button>
+          <button role="tab" data-lista="diario" id="tab-diario" hidden>${L('Notas', 'Notes')} <span id="notas-n">0</span></button>
         </div>
         <ul id="log" class="lista"></ul>
         <ul id="diario" class="lista" hidden></ul>
       </div>
 
       <footer>
-        <button id="btn-reset" class="link">Borrar partida</button>
+        <button id="btn-reset" class="link">${L('Borrar partida', 'Delete save')}</button>
       </footer>
     </aside>
 
@@ -369,7 +376,7 @@ export function render(s: GameState): void {
   $('#vag-costo').textContent = fmt(costoVagabundo(s));
   $('#zap-n').textContent = String(s.zapatos);
   $('#zap-costo').textContent = fmt(costoZapatos(s));
-  $('#drenaje').textContent = `−${drenajeCordura(s).toFixed(2)} cordura/s`;
+  $('#drenaje').textContent = `−${drenajeCordura(s).toFixed(2)} ${L('cordura/s', 'sanity/s')}`;
 
   ($('#btn-agua') as HTMLButtonElement).disabled = s.agua < 1 || c >= CONFIG.cordura.max;
   ($('#btn-vag') as HTMLButtonElement).disabled = s.pasos < costoVagabundo(s);
@@ -383,11 +390,15 @@ export function render(s: GameState): void {
   $<HTMLButtonElement>('#btn-noclip').disabled = gana <= 0;
   if (gana > 0) {
     const siguiente = (gana + 1) ** 2 * CONFIG.noclip.divisor;
-    $('#noclip-info').textContent =
-      `Pierdes todo lo de esta vuelta · ganas ${gana} ◇ (el siguiente a ${fmt(siguiente)} pasos)`;
+    $('#noclip-info').textContent = L(
+      `Pierdes todo lo de esta vuelta · ganas ${gana} ◇ (el siguiente a ${fmt(siguiente)} pasos)`,
+      `You lose everything from this loop · you gain ${gana} ◇ (next one at ${fmt(siguiente)} steps)`,
+    );
   } else {
-    $('#noclip-info').textContent =
-      `La pared aún es sólida · ${fmt(s.pasosTotales)} / ${fmt(CONFIG.noclip.pasosMin)} pasos`;
+    $('#noclip-info').textContent = L(
+      `La pared aún es sólida · ${fmt(s.pasosTotales)} / ${fmt(CONFIG.noclip.pasosMin)} pasos`,
+      `The wall is still solid · ${fmt(s.pasosTotales)} / ${fmt(CONFIG.noclip.pasosMin)} steps`,
+    );
   }
   renderPuerta(s);
   $('#oscuro-wrap').hidden = !pasilloOscuroVisible(s);
@@ -398,7 +409,7 @@ export function render(s: GameState): void {
     const max = mejoraAlMax(s, id);
     const costo = costoMejora(s, id);
     $(`#mej-${id}-n`).textContent = `${nivelMejora(s, id)}/${CONFIG.mejoras[id].max}`;
-    $(`#mej-${id}-costo`).textContent = max ? 'máx.' : `${fmt(costo)} ◇`;
+    $(`#mej-${id}-costo`).textContent = max ? L('máx.', 'max') : `${fmt(costo)} ◇`;
     $<HTMLButtonElement>(`#mej-${id}`).disabled = max || s.fragmentos < costo;
   }
 
@@ -487,9 +498,13 @@ function renderMapa(s: GameState): void {
       const li = document.createElement('li');
       li.className = h.estado;
       if (h.estado === 'oculto') {
-        li.innerHTML = '<span class="borron">▒▒▒▒▒▒▒▒▒▒</span><small>sin dibujar</small>';
+        li.innerHTML = '<span class="borron">▒▒▒▒▒▒▒▒▒▒</span><small>' + L('sin dibujar', 'not drawn yet') + '</small>';
       } else {
-        const dist = h.estado === 'alcanzado' ? 'aquí ya estuviste' : `faltan ${fmt(h.pasos! - s.pasosTotales)} pasos`;
+        const faltan = fmt(h.pasos! - s.pasosTotales);
+        const dist =
+          h.estado === 'alcanzado'
+            ? L('aquí ya estuviste', 'you have been here')
+            : L(`faltan ${faltan} pasos`, `${faltan} steps to go`);
         li.innerHTML = `<span>${fmt(h.pasos!)} · ${h.texto}</span><small>${dist}</small>`;
       }
       return li;

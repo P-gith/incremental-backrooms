@@ -1,5 +1,6 @@
 import type { AjustesAudio } from './audio';
 import { CONFIG } from './config';
+import { KEY_AJUSTES } from './idioma';
 import { type GameState, nuevoEstado, SAVE_VERSION } from './state';
 
 const KEY = 'backrooms-idle-save';
@@ -37,9 +38,7 @@ export function borrar(): void {
 }
 
 // ---- Ajustes del jugador (aparte de la partida: sobreviven a "Borrar partida") ----
-
-
-const KEY_AJUSTES = 'backrooms-idle-ajustes';
+// En la misma clave va también el idioma (idioma.ts).
 
 export function cargarAjustes(): AjustesAudio {
   const def: AjustesAudio = { silencio: false, volumen: CONFIG.audio.volumenGeneral };
@@ -53,7 +52,9 @@ export function cargarAjustes(): AjustesAudio {
 
 export function guardarAjustes(a: AjustesAudio): void {
   try {
-    localStorage.setItem(KEY_AJUSTES, JSON.stringify(a));
+    // Se mezcla con lo guardado para no pisar el idioma
+    const previo = JSON.parse(localStorage.getItem(KEY_AJUSTES) ?? '{}') as object;
+    localStorage.setItem(KEY_AJUSTES, JSON.stringify({ ...previo, silencio: a.silencio, volumen: a.volumen }));
   } catch {
     /* nada */
   }

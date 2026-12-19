@@ -191,6 +191,11 @@ h1 {
 .sonido input { width: 84px; accent-color: var(--hud); }
 .sonido.mudo input { opacity: 0.35; }
 
+/* Selector de idioma: ES · EN (el activo, sin subrayar y encendido) */
+.idiomas { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 16px; opacity: 0.85; }
+.idiomas button { color: var(--hud); text-shadow: inherit; font-family: var(--vcr); font-size: 18px; opacity: 0.6; }
+.idiomas button[aria-pressed='true'] { text-decoration: none; opacity: 1; }
+
 .menu { display: flex; gap: 6px; margin-top: 6px; }
 .menu button, .cajon .pestanas button {
   position: relative;
@@ -761,6 +766,7 @@ body.apagon #btn-puerta.lista { animation: respira 2.4s ease-in-out infinite; }
   .nivel { font-size: 15px; }
   .sonido input { width: 56px; }
   .sonido button { font-size: 16px; }
+  .idiomas button { font-size: 16px; }
   .menu button { font-size: 17px; padding: 2px 8px; }
   h1 { font-size: clamp(44px, 9vh, 64px); }
   .sub { font-size: 19px; }

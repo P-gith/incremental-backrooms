@@ -39,6 +39,7 @@ import { Monstruo } from './monstruo';
 import { Tuberias } from './tuberias';
 import { Pasillo } from './pasillo';
 import { crearIluminacion, type Iluminacion } from './luces';
+import { cambiarIdioma, type Idioma, L } from './idioma';
 import { borrar, cargar, cargarAjustes, guardar, guardarAjustes } from './save';
 import { MEJORA_IDS } from './state';
 import { EVENTOS, TEXTOS_MEJORAS, TEXTOS_MONSTRUO, TEXTOS_PASILLO_OSCURO, TEXTOS_PUERTA } from './story';
@@ -77,19 +78,22 @@ for (const ev of EVENTOS) {
 const off = progresoOffline(state);
 if (off.pasos > 0) {
   log(
-    `Mientras no estabas (${fmtTiempo(off.segundos)}), algo caminó ${fmt(off.pasos)} pasos. No eran tuyos.`,
+    L(
+      `Mientras no estabas (${fmtTiempo(off.segundos)}), algo caminó ${fmt(off.pasos)} pasos. No eran tuyos.`,
+      `While you were gone (${fmtTiempo(off.segundos)}), something walked ${fmt(off.pasos)} steps. They weren’t yours.`,
+    ),
     'offline',
   );
 }
 
 function revisarEventos(): void {
-  if (revisarMapa(state) > 0) log('Añades un trazo al mapa. Te tiembla la mano.', 'nota');
+  if (revisarMapa(state) > 0) log(L('Añades un trazo al mapa. Te tiembla la mano.', 'You add a line to the map. Your hand is shaking.'), 'nota');
   for (const ev of EVENTOS) {
     if (state.vistos.includes(ev.id) || !ev.cuando(state)) continue;
     state.vistos.push(ev.id);
     if (ev.nota) {
       agregarNota(ev.texto);
-      log('Encontraste una nota en el suelo.', 'nota');
+      log(L('Encontraste una nota en el suelo.', 'You found a note on the floor.'), 'nota');
     } else {
       log(ev.texto);
     }
@@ -118,7 +122,7 @@ function darPaso(x?: number, y?: number): void {
   }
   if (iluminacion) iluminacion.darPaso?.();
   else pasillo.darPaso();
-  if (caminar(state) && state.vistos.includes('agua1')) log('Otra botella de agua de almendra.');
+  if (caminar(state) && state.vistos.includes('agua1')) log(L('Otra botella de agua de almendra.', 'Another bottle of almond water.'));
   revisarEventos();
   render(state);
 }
@@ -135,7 +139,7 @@ document.addEventListener('click', (e) => {
   darPaso(e.clientX, e.clientY);
 });
 on('btn-agua', () => {
-  if (beberAgua(state)) log('El sabor dulce te calma. El zumbido se aleja un poco.');
+  if (beberAgua(state)) log(L('El sabor dulce te calma. El zumbido se aleja un poco.', 'The sweet taste calms you. The hum drifts away a little.'));
 });
 on('btn-vag', () => {
   comprarVagabundo(state);
@@ -145,7 +149,7 @@ on('btn-zap', () => {
 });
 for (const id of MEJORA_IDS) {
   on(`mej-${id}`, () => {
-    if (comprarMejora(state, id)) log(`${TEXTOS_MEJORAS[id].nombre}: algo en ti ya no se olvida.`);
+    if (comprarMejora(state, id)) log(`${TEXTOS_MEJORAS[id].nombre}: ${L('algo en ti ya no se olvida.', 'something in you no longer forgets.')}`);
   });
 }
 
@@ -156,10 +160,14 @@ on('btn-noclip', async () => {
   const gana = fragmentosPorNoclip(state);
   if (pausado || gana <= 0) return;
   const ok = await preguntar(
-    `Si empujas, la pared cederá. Perderás los pasos, los vagabundos, los zapatos y el agua de esta vuelta. ` +
-      `Te llevarás ${gana} Fragmento${gana === 1 ? '' : 's'} de Realidad.`,
-    'Atravesar',
-    'Todavía no',
+    L(
+      `Si empujas, la pared cederá. Perderás los pasos, los vagabundos, los zapatos y el agua de esta vuelta. ` +
+        `Te llevarás ${gana} Fragmento${gana === 1 ? '' : 's'} de Realidad.`,
+      `If you push, the wall will give. You will lose this loop’s steps, wanderers, shoes and water. ` +
+        `You will take ${gana} Reality Fragment${gana === 1 ? '' : 's'} with you.`,
+    ),
+    L('Atravesar', 'Pass through'),
+    L('Todavía no', 'Not yet'),
   );
   if (!ok || fragmentosPorNoclip(state) <= 0) return;
   pausado = true;
@@ -252,10 +260,10 @@ on('btn-reset', () => {
   const btn = document.getElementById('btn-reset')!;
   if (!resetArmado) {
     resetArmado = true;
-    btn.textContent = '¿Seguro? Toca otra vez';
+    btn.textContent = L('¿Seguro? Toca otra vez', 'Sure? Tap again');
     setTimeout(() => {
       resetArmado = false;
-      btn.textContent = 'Borrar partida';
+      btn.textContent = L('Borrar partida', 'Delete save');
     }, 3000);
     return;
   }
@@ -271,7 +279,7 @@ const ajustes = cargarAjustes();
 const btnSilencio = document.getElementById('btn-silencio')!;
 const volumen = document.getElementById('volumen') as HTMLInputElement;
 function mostrarAjustes(): void {
-  btnSilencio.textContent = ajustes.silencio ? 'Sonido: no' : 'Sonido: sí';
+  btnSilencio.textContent = ajustes.silencio ? L('Sonido: no', 'Sound: off') : L('Sonido: sí', 'Sound: on');
   btnSilencio.setAttribute('aria-pressed', String(ajustes.silencio));
   btnSilencio.parentElement!.classList.toggle('mudo', ajustes.silencio);
   volumen.value = String(Math.round(ajustes.volumen * 100));
@@ -288,6 +296,15 @@ volumen.addEventListener('input', () => {
 });
 volumen.addEventListener('change', () => guardarAjustes(ajustes));
 mostrarAjustes();
+
+// ---- Idioma: se guarda la partida y se recarga con los textos nuevos ----
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-idioma]')) {
+  b.addEventListener('click', () => {
+    if (b.getAttribute('aria-pressed') === 'true') return;
+    guardar(state);
+    cambiarIdioma(b.dataset.idioma as Idioma);
+  });
+}
 
 // ---- Escena de fondo e iluminación de cada nivel ----
 /** 1 = almacén (o la foto con focos), 2 = tuberías */
