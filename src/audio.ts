@@ -72,8 +72,44 @@ function volumenGeneral(): number {
   return ajustes.silencio ? 0 : ajustes.volumen;
 }
 
+/**
+ * Lluvia suave y lejana con el zumbido grave de las bombas (Nivel 3), generada sin archivo.
+ * Dura un número entero de ciclos del zumbido y el final se funde con el principio: el bucle no se nota.
+ */
+function lluvia(ctx: AudioContext): AudioBuffer {
+  const sr = ctx.sampleRate;
+  const n = sr * 8;
+  const cola = sr; // 1 s de fundido entre el final y el principio
+  const buf = ctx.createBuffer(2, n, sr);
+  for (let canal = 0; canal < 2; canal++) {
+    const x = new Float32Array(n + cola);
+    let grave = 0;
+    let suave = 0;
+    let gota = 0;
+    for (let i = 0; i < x.length; i++) {
+      const blanco = Math.random() * 2 - 1;
+      // Ruido sin graves ni agudos: llueve, pero al otro lado del hormigón
+      suave += (blanco - suave) * 0.22;
+      grave += (suave - grave) * 0.03;
+      // Gotas sueltas algo más cercanas
+      if (Math.random() < 14 / sr) gota = 0.35 + Math.random() * 0.4;
+      gota *= 1 - 260 / sr;
+      x[i] = (suave - grave) * 0.55 + blanco * gota * 0.16;
+    }
+    const y = buf.getChannelData(canal);
+    for (let i = 0; i < n; i++) {
+      const k = i < cola ? i / cola : 1;
+      const ruido = k < 1 ? x[i] * Math.sqrt(k) + x[n + i] * Math.sqrt(1 - k) : x[i];
+      const w = (2 * Math.PI * i) / sr;
+      y[i] = ruido + 0.07 * Math.sin(w * 50) * (1 + 0.3 * Math.sin(w * 0.25)) + 0.025 * Math.sin(w * 100);
+    }
+  }
+  return buf;
+}
+
 /** Descarga y decodifica un archivo. Devuelve null si no existe o no se puede decodificar. */
 async function cargarBuffer(ctx: AudioContext, ruta: string): Promise<AudioBuffer | null> {
+  if (ruta === 'sintetico:lluvia') return lluvia(ctx);
   try {
     const res = await fetch(import.meta.env.BASE_URL + encodeURI(ruta));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -319,8 +355,9 @@ export function actualizarAudio(cordura: number, ahoraMs: number): void {
 /**
  * Apagón total de luces: con `true` la música se corta de golpe y sube la estática;
  * con `false` la estática se va y la música vuelve con un fundido.
+ * Con `estatica` en false solo queda el silencio (Nivel 3).
  */
-export function apagonAudio(activo: boolean): void {
+export function apagonAudio(activo: boolean, estatica = true): void {
   if (!nodos || activo === (apagon !== null)) return;
   const n = nodos;
   const P = A.apagon;
@@ -334,7 +371,7 @@ export function apagonAudio(activo: boolean): void {
     gain.gain.setTargetAtTime(P.volumenEstatica, ahora, P.ataque);
     gain.connect(n.general);
     let src: AudioBufferSourceNode | null = null;
-    if (n.estatica) {
+    if (n.estatica && estatica) {
       src = n.ctx.createBufferSource();
       src.buffer = n.estatica;
       src.loop = true;

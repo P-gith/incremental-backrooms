@@ -91,6 +91,8 @@ export const CONFIG = {
       0: { ruta: 'audio/nivel0-ambientacion.mp3', volumen: 1 },
       1: { ruta: 'audio/nivel 1 - ambientacion - propuesta 1.mp3', volumen: 1.3 },
       2: { ruta: 'audio/nivel2 ambiente.mp3', volumen: 1 },
+      // No es un archivo: la lluvia y el zumbido de las bombas se generan en audio.ts
+      3: { ruta: 'sintetico:lluvia', volumen: 1.6 },
     },
     /** Al cambiar de nivel, la pista vieja se va y la nueva entra con este fundido (s) */
     fundidoCambioS: 2.5,
@@ -352,6 +354,74 @@ export const CONFIG = {
   /** Pasillo oscuro: la salida del Nivel 1 al 2. Aparece tras estos pasos dados en el Nivel 1 */
   pasilloOscuro: {
     pasosNivel1: 30_000,
+  },
+
+  /** Escaleras inundadas: la salida del Nivel 2 al 3. Aparecen tras estos pasos dados en el Nivel 2 */
+  escaleras: {
+    pasosNivel2: 60_000,
+  },
+
+  /**
+   * Nivel 3 · "Acuario sin peces": pasillo que se repite (acuario.ts dibuja, bucle.ts decide los cambios).
+   * Medidas en metros, igual que CONFIG.pasillo.
+   */
+  acuario: {
+    nombre: L('NIVEL 3 · "ACUARIO SIN PECES"', 'LEVEL 3 · "FISHLESS AQUARIUM"'),
+    fugaY: 0.45,
+    anchoMedio: 1.4,
+    suelo: 1.4,
+    techo: -1.3,
+    /** Esquinas en ángulo entre pared y techo */
+    chaflan: 0.4,
+    cerca: 0.35,
+    fondo: 26,
+    rodajas: 40,
+    rodajasMovil: 28,
+    /** Largo del bucle y de cada panel de hormigón (largo debe ser múltiplo par de panel) */
+    largo: 18,
+    panel: 2.25,
+    /** Ventanales de la pared izquierda y ventana alta de la derecha: [desde, hasta] dentro del bucle */
+    ventanales: [
+      [1, 5.2],
+      [7, 11.2],
+      [13, 17.2],
+    ],
+    ventanaAlta: [13.4, 15],
+    /** Grosor del muro hasta el cristal */
+    hueco: 0.28,
+    pasoM: 0.6,
+    suavizadoPaso: 7,
+    /** Distancia a la que se puede enfocar una pieza */
+    enfoque: { cerca: 1.3, lejos: 11 },
+    bucle: {
+      /** Probabilidad de que una vuelta traiga un cambio; tras `maxSinCambio` sin ninguno, es seguro */
+      probCambio: 0.55,
+      maxSinCambio: 2,
+      /** Con la cordura bajo el umbral, una vuelta sin cambios puede traer uno falso */
+      umbralFalsos: 35,
+      probFalso: 0.6,
+      /** El cambio falso se delata: cada `falsoCadaMs` la pieza vuelve a la normalidad `falsoParpadeoMs` */
+      falsoCadaMs: 1700,
+      falsoParpadeoMs: 220,
+    },
+    profundidad: {
+      max: 15,
+      /** Cada nivel de Profundidad suma esto a tus pasos (clic y vagabundos) mientras estás aquí */
+      bonusPorNivel: 0.2,
+    },
+    /** Cordura que recuperas al acertar y que pierdes al fallar */
+    premio: 6,
+    castigo: 12,
+    /** Aquí todo está limpio y en calma: la cordura baja más despacio */
+    factorDrenaje: 0.7,
+    /** Más hondo: menos luz, y el suelo se inunda a partir de `aguaDesde` */
+    oscuroPorNivel: 0.04,
+    oscuroMax: 0.5,
+    aguaDesde: 2,
+    aguaPorNivel: 0.04,
+    aguaMax: 0.36,
+    /** Los tanques se apagan y la lluvia calla. Solo con poca cordura */
+    apagon: { umbralCordura: 20, intervaloS: [18, 40] as [number, number], duracionMs: 2800 },
   },
 
   /** Niveles con imagen: cada paso acerca la cámara; al pasar de `maximo` la cinta salta y vuelve a 1 */

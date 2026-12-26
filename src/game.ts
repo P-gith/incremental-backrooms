@@ -47,12 +47,17 @@ export function multMemoria(s: GameState): number {
   return 1 + efecto(s, 'memoria');
 }
 
+/** Nivel 3: cuanto más hondo, más valen los pasos (solo mientras estás allí) */
+export function multProfundidad(s: GameState): number {
+  return s.nivel === 3 ? 1 + s.profundidad * CONFIG.acuario.profundidad.bonusPorNivel : 1;
+}
+
 function multAgua(s: GameState): number {
   return 1 + efecto(s, 'olfato');
 }
 
 export function pasosPorClic(s: GameState): number {
-  return (1 + s.zapatos * CONFIG.zapatos.bonusPorNivel) * multMemoria(s);
+  return (1 + s.zapatos * CONFIG.zapatos.bonusPorNivel) * multMemoria(s) * multProfundidad(s);
 }
 
 /** Multiplicador por cordura: en pánico todo rinde la mitad */
@@ -61,12 +66,12 @@ export function multCordura(s: GameState): number {
 }
 
 export function pasosPorSegundo(s: GameState): number {
-  return s.vagabundos * CONFIG.vagabundo.pps * multMemoria(s) * multCordura(s);
+  return s.vagabundos * CONFIG.vagabundo.pps * multMemoria(s) * multCordura(s) * multProfundidad(s);
 }
 
 export function drenajeCordura(s: GameState): number {
   const base = CONFIG.cordura.drenajeBase + s.vagabundos * CONFIG.cordura.drenajePorVagabundo;
-  return base * (1 - efecto(s, 'piel'));
+  return base * (1 - efecto(s, 'piel')) * (s.nivel === 3 ? CONFIG.acuario.factorDrenaje : 1);
 }
 
 // ---- No-clip ----
@@ -142,6 +147,31 @@ export function castigoMonstruo(s: GameState): void {
 /** Aguantaste quieto: el alivio te devuelve algo */
 export function premioMonstruo(s: GameState): void {
   s.cordura = Math.min(CONFIG.cordura.max, s.cordura + CONFIG.monstruo.premio);
+}
+
+// ---- Escaleras inundadas al Nivel 3 ----
+
+/** En el Nivel 2, tras CONFIG.escaleras.pasosNivel2 pasos, aparecen unas escaleras inundadas */
+export function escalerasVisibles(s: GameState): boolean {
+  return s.nivel === 2 && s.pasosNivel >= CONFIG.escaleras.pasosNivel2;
+}
+
+export function bajarEscaleras(s: GameState): void {
+  s.nivel = 3;
+  s.pasosNivel = 0;
+}
+
+// ---- Bucle del Nivel 3 ----
+
+/** Encontraste el cambio: bajas un nivel de Profundidad y recuperas algo de cordura */
+export function descender(s: GameState): void {
+  s.profundidad = Math.min(CONFIG.acuario.profundidad.max, s.profundidad + 1);
+  s.cordura = Math.min(CONFIG.cordura.max, s.cordura + CONFIG.acuario.premio);
+}
+
+/** Señalaste algo que no había cambiado */
+export function falloEnfoque(s: GameState): void {
+  s.cordura = Math.max(0, s.cordura - CONFIG.acuario.castigo);
 }
 
 // ---- Mapa ----

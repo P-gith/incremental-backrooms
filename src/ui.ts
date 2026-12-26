@@ -14,10 +14,14 @@ import {
   pasosPorClic,
   pasosPorSegundo,
   pasilloOscuroVisible,
+  escalerasVisibles,
+  multProfundidad,
 } from './game';
+import type { Enfocable } from './acuario';
+import { type Pieza, PIEZAS } from './bucle';
 import { IDIOMA, IDIOMAS, L } from './idioma';
 import { type GameState, MEJORA_IDS } from './state';
-import { SUSURROS, TEXTO_NOCLIP, TEXTOS_MEJORAS, TEXTOS_PASILLO_OSCURO, TEXTOS_PUERTA } from './story';
+import { SUSURROS, TEXTO_NOCLIP, TEXTOS_ACUARIO, TEXTOS_ESCALERAS, TEXTOS_MEJORAS, TEXTOS_PASILLO_OSCURO, TEXTOS_PUERTA } from './story';
 
 const NOMBRE_NIVEL_0 = L('NIVEL 0 · "EL VESTÍBULO"', 'LEVEL 0 · "THE LOBBY"');
 
@@ -30,6 +34,7 @@ export function montarUI(root: HTMLElement): void {
       <canvas class="foto" aria-hidden="true"></canvas>
       <canvas class="almacen" id="lienzo-almacen" aria-hidden="true"></canvas>
       <canvas class="tuberias" id="lienzo-tuberias" aria-hidden="true"></canvas>
+      <canvas class="acuario" id="lienzo-acuario" aria-hidden="true"></canvas>
       <div class="niebla" aria-hidden="true"><i></i><i></i><i></i></div>
     </div>
     <div class="luz"></div>
@@ -42,6 +47,7 @@ export function montarUI(root: HTMLElement): void {
           <p class="rec"><span class="rec-punto">●</span> REC <span id="rec-tiempo">0:00:00</span></p>
           <p class="nivel" id="nivel-nombre">${NOMBRE_NIVEL_0}</p>
           <p class="fragmentos" id="fragmentos-wrap" hidden>◇ <span id="fragmentos">0</span> <small>${L('Fragmentos', 'Fragments')}</small></p>
+          <p class="profundidad" id="profundidad" hidden></p>
         </div>
 
         <header class="contador">
@@ -82,6 +88,14 @@ export function montarUI(root: HTMLElement): void {
         <p id="oscuro-info">${TEXTOS_PASILLO_OSCURO.info}</p>
       </section>
 
+      <section class="puerta escaleras" id="escaleras-wrap" hidden>
+        <button id="btn-escaleras" aria-describedby="escaleras-info">
+          <strong>${TEXTOS_ESCALERAS.nombre}</strong>
+          <i></i><i></i><i></i><i></i>
+        </button>
+        <p id="escaleras-info">${TEXTOS_ESCALERAS.info}</p>
+      </section>
+
       <div class="hud-inf">
         <section class="cordura">
           <div class="cordura-label"><span>${L('CORDURA', 'SANITY')}</span><span id="cordura-num">100%</span></div>
@@ -95,6 +109,7 @@ export function montarUI(root: HTMLElement): void {
 
         <div class="centro-inf">
           <p class="subtitulo" id="subtitulo" aria-live="polite"></p>
+          <button id="btn-enfocar" class="enfocar" aria-pressed="false" hidden>${TEXTOS_ACUARIO.boton}</button>
           <button id="btn-caminar" class="principal">${L('Caminar', 'Walk')} <small id="ppc">+1</small></button>
           <p class="pista">${L('o haz clic en el pasillo', 'or click the hallway')}</p>
         </div>
@@ -163,6 +178,10 @@ export function montarUI(root: HTMLElement): void {
       </footer>
     </aside>
 
+    <div class="enfoque" id="enfoque" hidden>
+      ${PIEZAS.map((p) => `<button data-pieza="${p}" aria-label="${TEXTOS_ACUARIO.piezas[p]}" hidden></button>`).join('')}
+    </div>
+
     <div class="vhs" aria-hidden="true"><div class="vhs-ruido"></div><div class="vhs-banda"></div></div>
     <div id="susurro" class="susurro"></div>
     <div id="dialogo" class="dialogo" hidden>
@@ -187,6 +206,10 @@ export function lienzoAlmacen(): HTMLCanvasElement {
 
 export function lienzoTuberias(): HTMLCanvasElement {
   return $<HTMLCanvasElement>('#lienzo-tuberias');
+}
+
+export function lienzoAcuario(): HTMLCanvasElement {
+  return $<HTMLCanvasElement>('#lienzo-acuario');
 }
 
 export function lienzoPasillo(): HTMLCanvasElement {
@@ -402,6 +425,10 @@ export function render(s: GameState): void {
   }
   renderPuerta(s);
   $('#oscuro-wrap').hidden = !pasilloOscuroVisible(s);
+  $('#escaleras-wrap').hidden = !escalerasVisibles(s);
+  $('#btn-enfocar').hidden = s.nivel !== 3;
+  $('#profundidad').hidden = s.nivel !== 3;
+  $('#profundidad').textContent = `▼ ${TEXTOS_ACUARIO.profundidad} ${s.profundidad} · ${L('pasos', 'steps')} ×${multProfundidad(s).toFixed(1)}`;
   renderMapa(s);
   desvanecer(s);
   $('#tienda-wrap').hidden = s.fragmentosTotales === 0;
@@ -451,6 +478,34 @@ export function mostrarMonstruo(fase: string, cercania: number): void {
   const b = document.body;
   b.style.setProperty('--monstruo', cercania.toFixed(3));
   for (const f of ['lejos', 'cerca', 'encima']) b.classList.toggle('monstruo-' + f, f === fase);
+}
+
+// ---- Nivel 3: enfocar lo que ha cambiado ----
+
+/** Levanta o baja la cámara: con ella levantada solo se puede tocar una pieza o cancelar */
+export function modoEnfoque(activo: boolean): void {
+  document.body.classList.toggle('enfocando', activo);
+  $('#enfoque').hidden = !activo;
+  const btn = $('#btn-enfocar');
+  btn.textContent = activo ? TEXTOS_ACUARIO.bajarCamara : TEXTOS_ACUARIO.boton;
+  btn.setAttribute('aria-pressed', String(activo));
+}
+
+/** Coloca un recuadro sobre cada pieza a la vista */
+export function colocarEnfoque(piezas: readonly Enfocable[]): void {
+  /** Tamaño mínimo cómodo para el dedo (px) */
+  const MIN = 48;
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#enfoque button')) {
+    const e = piezas.find((p) => p.pieza === (b.dataset.pieza as Pieza));
+    b.hidden = !e;
+    if (!e) continue;
+    const w = Math.max(MIN, e.w * innerWidth + 14);
+    const h = Math.max(MIN, e.h * innerHeight + 14);
+    b.style.width = w + 'px';
+    b.style.height = h + 'px';
+    b.style.left = Math.min(innerWidth - w, Math.max(0, (e.x + e.w / 2) * innerWidth - w / 2)) + 'px';
+    b.style.top = (e.y + e.h / 2) * innerHeight - h / 2 + 'px';
+  }
 }
 
 // ---- Puerta al Nivel 1 y apagones del Nivel 0 ----
@@ -559,7 +614,8 @@ export function efectoPaso(texto: string, x?: number, y?: number): void {
     capa.append(huella, num);
     for (const el of [huella, num]) el.addEventListener('animationend', () => el.remove(), { once: true });
   }
-  if (conEscena && !document.body.classList.contains('escena-almacen')) avanzarEscena();
+  const { classList } = document.body;
+  if (conEscena && !classList.contains('escena-almacen') && !classList.contains('escena-acuario')) avanzarEscena();
   const escena = $('#escena');
   escena.classList.remove('paso', 'paso-b');
   void escena.offsetWidth;

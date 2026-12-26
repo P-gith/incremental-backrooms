@@ -150,6 +150,36 @@ export const EVENTOS: Evento[] = [
     texto: L('"Aquí abajo se te olvida dónde están las cosas. No se van. Solo dejas de verlas. Tócalas igual."', '"Down here you forget where things are. They don’t leave. You just stop seeing them. Touch them anyway."'),
   },
   {
+    id: 'escaleras',
+    cuando: (s) => s.nivel === 2 && s.pasosNivel >= CONFIG.escaleras.pasosNivel2,
+    texto: L('Entre dos tuberías hay unas escaleras que bajan al agua. Del fondo sube una luz azul. Se oye llover.', 'Between two pipes, a flight of stairs goes down into water. Blue light rises from below. You can hear rain.'),
+  },
+  {
+    id: 'nivel3',
+    cuando: (s) => s.nivel >= 3,
+    texto: L('Un acuario. Huele a cloro y a cera. Los tanques están llenos y no hay nada dentro. Llueve en alguna parte.', 'An aquarium. It smells of chlorine and floor wax. The tanks are full and there is nothing in them. It is raining somewhere.'),
+  },
+  {
+    id: 'nota-bucle',
+    cuando: (s) => s.nivel >= 3 && s.pasosNivel >= 100,
+    nota: true,
+    texto: L(
+      '"No avanzas: das vueltas. Apréndete el pasillo. La flecha, la grieta, el banco, el cartel. Cuando algo no esté como antes, enfócalo con la cámara. Es la única forma de bajar."',
+      '"You are not moving forward: you are going in circles. Learn the hallway. The arrow, the crack, the bench, the sign. When something is not as it was, focus the camera on it. It is the only way down."',
+    ),
+  },
+  {
+    id: 'nota-falsos',
+    cuando: (s) => s.nivel >= 3 && s.cordura < CONFIG.acuario.bucle.umbralFalsos,
+    nota: true,
+    texto: L('"Cuando estás mal, ves cambios que no existen. Mira un rato: lo falso parpadea."', '"When you are not well, you see changes that are not there. Watch for a while: what is false flickers."'),
+  },
+  {
+    id: 'profundidad5',
+    cuando: (s) => s.profundidad >= 5,
+    texto: L('El agua ya te cubre los zapatos. Está limpia. Está tibia. No te apetece irte.', 'The water covers your shoes now. It is clean. It is warm. You do not feel like leaving.'),
+  },
+  {
     id: 'noclip5',
     cuando: (s) => s.noclips >= 5,
     texto: L('Atravesar ya no duele. Eso es lo que más miedo da.', 'Crossing doesn’t hurt anymore. That’s the scariest part.'),
@@ -213,6 +243,42 @@ export const TEXTOS_PASILLO_OSCURO = {
   nombre: L('Un pasillo sin luz', 'An unlit corridor'),
   info: L('Del fondo llega calor. Y un goteo, muy lejos.', 'Heat rises from the far end. And a dripping, very far away.'),
   cruce: L(['Las paredes se estrechan hasta rozarte los hombros.', 'Algo hierve dentro de las tuberías.', 'Hace calor. Demasiado.'], ['The walls narrow until they brush your shoulders.', 'Something is boiling inside the pipes.', 'It’s hot. Too hot.']),
+};
+
+/** Textos de las escaleras inundadas que llevan del Nivel 2 al 3 */
+export const TEXTOS_ESCALERAS = {
+  nombre: L('Unas escaleras inundadas', 'Flooded stairs'),
+  info: L('Bajan hasta el agua. Y siguen bajando.', 'They go down to the water. And keep going down.'),
+  cruce: L(
+    ['El agua te llega al pecho. Luego, a los ojos.', 'No necesitas respirar. Eso debería preocuparte.', 'Sales por el otro lado, seco. Huele a cloro.'],
+    ['The water reaches your chest. Then your eyes.', 'You do not need to breathe. That should worry you.', 'You come out the other side, dry. It smells of chlorine.'],
+  ),
+};
+
+/** Nivel 3: enfocar con la cámara lo que ha cambiado */
+export const TEXTOS_ACUARIO = {
+  boton: L('Enfocar', 'Focus'),
+  bajarCamara: L('Bajar la cámara', 'Lower camera'),
+  profundidad: L('Profundidad', 'Depth'),
+  ayuda: L('¿Qué ha cambiado? Tócalo.', 'What has changed? Tap it.'),
+  nada: L('No hay nada cerca que enfocar. Camina un poco más.', 'Nothing close enough to focus on. Walk a little further.'),
+  piezas: {
+    salida: L('La señal de salida', 'The exit sign'),
+    grieta: L('La grieta del cristal', 'The crack in the glass'),
+    banco: L('El banco', 'The bench'),
+    cartel: L('El cartel de suelo mojado', 'The wet floor sign'),
+  },
+  acierto: L(
+    ['No estaba así. El pasillo baja un poco más.', 'Lo has visto. El suelo se inclina bajo tus pies.', 'La cámara lo confirma. Estás más abajo.'],
+    ['It was not like that. The hallway goes a little deeper.', 'You saw it. The floor tilts beneath your feet.', 'The camera confirms it. You are further down.'],
+  ),
+  fallo: L(
+    ['Siempre ha estado así. Vuelves a estar al principio.', 'No ha cambiado nada. Solo tú.'],
+    ['It was always like that. You are back at the start.', 'Nothing has changed. Only you.'],
+  ),
+  falso: L('En la grabación no hay nada raro. Lo has visto solo tú.', 'There is nothing strange on the tape. Only you saw it.'),
+  deLargo: L('Algo no estaba como antes. Ya lo has dejado atrás.', 'Something was not as it was. You have already walked past it.'),
+  silencio: L('Ha dejado de llover.', 'It has stopped raining.'),
 };
 
 /** Lo que se lee (en el subtítulo) en cada fase del monstruo del Nivel 2 */

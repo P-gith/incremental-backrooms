@@ -23,6 +23,10 @@ import {
   comprarVagabundo,
   comprarZapatos,
   cruzarPuerta,
+  bajarEscaleras,
+  descender,
+  escalerasVisibles,
+  falloEnfoque,
   fragmentosPorNoclip,
   hacerNoclip,
   pasilloOscuroVisible,
@@ -34,7 +38,9 @@ import {
   revisarMapa,
   tick,
 } from './game';
+import { Acuario } from './acuario';
 import { Almacen } from './almacen';
+import type { Pieza } from './bucle';
 import { Monstruo } from './monstruo';
 import { Tuberias } from './tuberias';
 import { Pasillo } from './pasillo';
@@ -42,12 +48,22 @@ import { crearIluminacion, type Iluminacion } from './luces';
 import { cambiarIdioma, type Idioma, L } from './idioma';
 import { borrar, cargar, cargarAjustes, guardar, guardarAjustes } from './save';
 import { MEJORA_IDS } from './state';
-import { EVENTOS, TEXTOS_MEJORAS, TEXTOS_MONSTRUO, TEXTOS_PASILLO_OSCURO, TEXTOS_PUERTA } from './story';
+import {
+  EVENTOS,
+  TEXTOS_ACUARIO,
+  TEXTOS_ESCALERAS,
+  TEXTOS_MEJORAS,
+  TEXTOS_MONSTRUO,
+  TEXTOS_PASILLO_OSCURO,
+  TEXTOS_PUERTA,
+} from './story';
 import {
   actualizarRec,
   agregarNota,
   animarNoclip,
   canvasEscena,
+  colocarEnfoque,
+  lienzoAcuario,
   lienzoAlmacen,
   lienzoPasillo,
   lienzoTuberias,
@@ -55,6 +71,7 @@ import {
   efectosLocura,
   golpeVHS,
   log,
+  modoEnfoque,
   montarUI,
   mostrarApagon,
   mostrarEscena,
@@ -112,6 +129,11 @@ const on = (id: string, fn: () => void) =>
 function darPaso(x?: number, y?: number): void {
   iniciarAudio(); // los navegadores solo dejan sonar audio tras un gesto del jugador
   if (pausado) return;
+  // Con la cámara levantada no se camina: tocar fuera de un recuadro la baja
+  if (enfocando) {
+    ponerEnfoque(false);
+    return;
+  }
   efectoPaso('+' + fmt(pasosPorClic(state)), x, y);
   // Nivel 2: con el monstruo encima, dar un paso te delata
   if (state.nivel === 2 && monstruo.moverse()) {
@@ -162,8 +184,10 @@ on('btn-noclip', async () => {
   const ok = await preguntar(
     L(
       `Si empujas, la pared cederá. Perderás los pasos, los vagabundos, los zapatos y el agua de esta vuelta. ` +
+        (state.profundidad > 0 ? 'Subirás a la superficie: la Profundidad vuelve a 0. ' : '') +
         `Te llevarás ${gana} Fragmento${gana === 1 ? '' : 's'} de Realidad.`,
       `If you push, the wall will give. You will lose this loop’s steps, wanderers, shoes and water. ` +
+        (state.profundidad > 0 ? 'You will rise to the surface: Depth goes back to 0. ' : '') +
         `You will take ${gana} Reality Fragment${gana === 1 ? '' : 's'} with you.`,
     ),
     L('Atravesar', 'Pass through'),
@@ -239,6 +263,67 @@ on('btn-oscuro', async () => {
   render(state);
 });
 
+// ---- Escaleras inundadas al Nivel 3 ----
+on('btn-escaleras', async () => {
+  if (pausado || !escalerasVisibles(state)) return;
+  pausado = true;
+  golpeVHS(1200);
+  await animarNoclip(
+    () => {
+      bajarEscaleras(state);
+      guardar(state);
+      render(state);
+    },
+    TEXTOS_ESCALERAS.cruce,
+    () => entrarEscena(3),
+  );
+  pausado = false;
+  ultimo = performance.now();
+  revisarEventos();
+  render(state);
+});
+
+// ---- Bucle del Nivel 3: enfocar lo que ha cambiado ----
+/** La cámara está levantada, eligiendo qué enfocar */
+let enfocando = false;
+function ponerEnfoque(activo: boolean): void {
+  enfocando = activo;
+  modoEnfoque(activo);
+}
+on('btn-enfocar', () => {
+  iniciarAudio();
+  if (pausado || !acuario) return;
+  if (enfocando) return ponerEnfoque(false);
+  const piezas = acuario.enfocables();
+  if (!piezas.length) return log(TEXTOS_ACUARIO.nada);
+  colocarEnfoque(piezas);
+  ponerEnfoque(true);
+  log(TEXTOS_ACUARIO.ayuda);
+});
+for (const b of document.querySelectorAll<HTMLButtonElement>('#enfoque button')) {
+  b.addEventListener('click', () => {
+    const pieza = b.dataset.pieza as Pieza;
+    const e = acuario?.enfocables().find((x) => x.pieza === pieza);
+    ponerEnfoque(false);
+    if (pausado || !acuario || !e) return;
+    const fin = acuario.enfocar(e.k, pieza);
+    if (fin === 'acierto') {
+      descender(state);
+      golpeVHS(450);
+      log(alAzar(TEXTOS_ACUARIO.acierto));
+    } else {
+      falloEnfoque(state);
+      golpeVHS(1000);
+      log(fin === 'falso' ? TEXTOS_ACUARIO.falso : alAzar(TEXTOS_ACUARIO.fallo), 'peligro');
+    }
+    revisarEventos();
+    render(state);
+  });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && enfocando) ponerEnfoque(false);
+});
+
 // ---- Monstruo del Nivel 2 ----
 const alAzar = <T>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)];
 const monstruo = new Monstruo();
@@ -307,8 +392,8 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-idioma]')) {
 }
 
 // ---- Escena de fondo e iluminación de cada nivel ----
-/** 1 = almacén (o la foto con focos), 2 = tuberías */
-type NivelConEscena = 1 | 2;
+/** 1 = almacén (o la foto con focos), 2 = tuberías, 3 = acuario */
+type NivelConEscena = 1 | 2 | 3;
 /** Lo que hace falta de una escena con luces: la foto con focos (luces.ts) o el almacén 3D */
 type EscenaConLuces = Pick<
   Iluminacion,
@@ -317,6 +402,8 @@ type EscenaConLuces = Pick<
 let iluminacion: EscenaConLuces | null = null;
 /** La escena del Nivel 2, para avisarle de lo cerca que está el monstruo */
 let tuberias: Tuberias | null = null;
+/** La escena del Nivel 3, para saber qué se puede enfocar */
+let acuario: Acuario | null = null;
 /** Evita que una carga lenta pise a otra más reciente */
 let escenaPedida = 0;
 
@@ -332,13 +419,21 @@ async function entrarEscena(nivel: NivelConEscena, intro = true): Promise<void> 
     const almacen = nivel === 1 && CONFIG.almacen.activo;
     document.body.classList.toggle('escena-almacen', almacen);
     document.body.classList.toggle('escena-tuberias', nivel === 2);
-    const nombre = nivel === 2 ? CONFIG.tuberias.nombre : CONFIG.niveles[1].nombre;
+    document.body.classList.toggle('escena-acuario', nivel === 3);
+    const nombre = { 1: CONFIG.niveles[1].nombre, 2: CONFIG.tuberias.nombre, 3: CONFIG.acuario.nombre }[nivel];
+    if (nivel === 3) {
+      acuario = new Acuario(lienzoAcuario());
+      acuario.profundidad = state.profundidad;
+      acuario.alPasarDeLargo = () => log(TEXTOS_ACUARIO.deLargo);
+    }
     if (nivel === 2) tuberias = new Tuberias(lienzoTuberias());
     const ilu: EscenaConLuces =
-      tuberias ?? (almacen ? new Almacen(lienzoAlmacen()) : await crearIluminacion(canvasEscena(), CONFIG.niveles[1]));
+      acuario ?? tuberias ?? (almacen ? new Almacen(lienzoAlmacen()) : await crearIluminacion(canvasEscena(), CONFIG.niveles[1]));
     if (pedida !== escenaPedida) return;
     ilu.alCambiarApagon = (activo) => {
-      apagonAudio(activo);
+      // En el acuario no entra la estática: la lluvia se calla y ya está
+      apagonAudio(activo, nivel !== 3);
+      if (activo && nivel === 3) log(TEXTOS_ACUARIO.silencio);
       document.body.classList.toggle('escena-oscura', activo);
       if (activo) golpeVHS(600);
     };
@@ -355,8 +450,10 @@ function salirEscena(): void {
   escenaPedida++;
   iluminacion = null;
   tuberias = null;
+  acuario = null;
+  ponerEnfoque(false);
   apagonAudio(false);
-  document.body.classList.remove('escena-oscura', 'escena-almacen', 'escena-tuberias');
+  document.body.classList.remove('escena-oscura', 'escena-almacen', 'escena-tuberias', 'escena-acuario');
   ocultarEscena();
 }
 
@@ -397,6 +494,25 @@ if (import.meta.env.DEV) {
             void entrarEscena(2);
           },
         },
+        {
+          texto: 'Escaleras: aparecer',
+          fn: () => {
+            if (state.nivel !== 2) {
+              state.nivel = 2;
+              void entrarEscena(2, false);
+            }
+            state.pasosNivel = Math.max(state.pasosNivel, CONFIG.escaleras.pasosNivel2);
+          },
+        },
+        {
+          texto: 'Probar escena Nivel 3',
+          fn: () => {
+            state.nivel = 3;
+            void entrarEscena(3);
+          },
+        },
+        { texto: 'Acuario: cambiar algo', fn: () => acuario?.forzarCambio() },
+        { texto: 'Profundidad +1', fn: () => descender(state) },
         { texto: 'Monstruo: venir ya', fn: () => monstruo.venir() },
         {
           texto: 'Volver al Nivel 0',
@@ -421,6 +537,7 @@ if (import.meta.env.DEV) {
       () =>
         [
           `Nivel ${state.nivel} · No-clips ${state.noclips} · Puerta ${puertaVisible(state) ? 'a la vista' : 'oculta'} · Apagón N0: ${apagon0.fase}`,
+          acuario ? `Bucle: vuelta ${acuario.vueltaActual} · cambio ${JSON.stringify(acuario.bucle.vuelta(acuario.vueltaActual, state.cordura))}` : '',
           `Pasos en este nivel ${fmt(state.pasosNivel)} · Monstruo: ${monstruo.fase} (${monstruo.cercania().toFixed(2)})`,
           iluminacion ? `Luces: ${iluminacion.estados().map((m) => (m === 'on' ? '●' : m === 'off' ? '○' : '◐')).join('')}` : '',
         ]
@@ -448,6 +565,10 @@ function frame(ahora: number) {
   monstruoAudio(cercania);
   mostrarMonstruo(monstruo.fase, cercania);
   tuberias?.presencia(cercania);
+  if (acuario) {
+    acuario.profundidad = state.profundidad;
+    if (enfocando) colocarEnfoque(acuario.enfocables());
+  }
   if (iluminacion) iluminacion.actualizar(state.cordura);
   else pasillo.actualizar(state.cordura);
   // Sin escena con focos (Nivel 0), los apagones los lleva apagon0
@@ -463,8 +584,8 @@ document.addEventListener('visibilitychange', () => {
   pausarAudio(document.hidden);
 });
 
-// Partida guardada en el Nivel 1 o 2: la escena vuelve sin la intro
-if (state.nivel >= 1) void entrarEscena(state.nivel >= 2 ? 2 : 1, false);
+// Partida guardada fuera del Nivel 0: la escena vuelve sin la intro
+if (state.nivel >= 1) void entrarEscena(Math.min(3, state.nivel) as NivelConEscena, false);
 
 revisarEventos();
 render(state);

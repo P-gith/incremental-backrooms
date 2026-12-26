@@ -12,3 +12,7 @@
 | Archivo | Qué es | Autoría |
 |---|---|---|
 | `public/fonts/vt323.woff2` | VT323 (HUD de videocámara) | The VT323 Project Authors, licencia SIL Open Font License 1.1 (`public/fonts/VT323-OFL.txt`) |
+
+## Ideas
+
+- Nivel 3 ("Acuario sin peces"): inspirado en una idea de **MFalls_Official**, propuesta en los comentarios de itch.io.
