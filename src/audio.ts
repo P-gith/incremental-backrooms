@@ -36,7 +36,8 @@ interface Nodos {
   estatica: AudioBuffer | null;
 }
 
-type PistaNivel = { ruta: string; volumen: number };
+/** `cruceS`: segundos del final que se funden con el principio, para archivos que no están cortados en bucle */
+type PistaNivel = { ruta: string; volumen: number; cruceS?: number };
 const PISTAS = A.musicaPorNivel as Record<number, PistaNivel>;
 const SUSTOS = A.susto.archivos;
 
@@ -72,12 +73,34 @@ function volumenGeneral(): number {
   return ajustes.silencio ? 0 : ajustes.volumen;
 }
 
+/**
+ * Prepara un sonido continuo para sonar en bucle sin corte: funde los últimos `cruceS` segundos
+ * con el principio. El resultado dura `cruceS` menos que el original.
+ */
+function coserBucle(ctx: AudioContext, buf: AudioBuffer, cruceS: number): AudioBuffer {
+  const cruce = Math.min(Math.floor(cruceS * buf.sampleRate), Math.floor(buf.length / 2));
+  const n = buf.length - cruce;
+  const r = ctx.createBuffer(buf.numberOfChannels, n, buf.sampleRate);
+  for (let canal = 0; canal < buf.numberOfChannels; canal++) {
+    const x = buf.getChannelData(canal);
+    const y = r.getChannelData(canal);
+    y.set(x.subarray(0, n));
+    for (let i = 0; i < cruce; i++) {
+      const k = i / cruce;
+      y[i] = x[i] * Math.sqrt(k) + x[n + i] * Math.sqrt(1 - k);
+    }
+  }
+  return r;
+}
+
 /** Descarga y decodifica un archivo. Devuelve null si no existe o no se puede decodificar. */
 async function cargarBuffer(ctx: AudioContext, ruta: string): Promise<AudioBuffer | null> {
   try {
     const res = await fetch(import.meta.env.BASE_URL + encodeURI(ruta));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await ctx.decodeAudioData(await res.arrayBuffer());
+    const buf = await ctx.decodeAudioData(await res.arrayBuffer());
+    const cruceS = Object.values(PISTAS).find((p) => p.ruta === ruta)?.cruceS;
+    return cruceS ? coserBucle(ctx, buf, cruceS) : buf;
   } catch (e) {
     console.warn(`[audio] No se pudo cargar ${ruta}; el juego sigue sin ese sonido.`, e);
     return null;
@@ -319,8 +342,9 @@ export function actualizarAudio(cordura: number, ahoraMs: number): void {
 /**
  * Apagón total de luces: con `true` la música se corta de golpe y sube la estática;
  * con `false` la estática se va y la música vuelve con un fundido.
+ * Con `estatica` en false solo queda el silencio (Nivel 3).
  */
-export function apagonAudio(activo: boolean): void {
+export function apagonAudio(activo: boolean, estatica = true): void {
   if (!nodos || activo === (apagon !== null)) return;
   const n = nodos;
   const P = A.apagon;
@@ -334,7 +358,7 @@ export function apagonAudio(activo: boolean): void {
     gain.gain.setTargetAtTime(P.volumenEstatica, ahora, P.ataque);
     gain.connect(n.general);
     let src: AudioBufferSourceNode | null = null;
-    if (n.estatica) {
+    if (n.estatica && estatica) {
       src = n.ctx.createBufferSource();
       src.buffer = n.estatica;
       src.loop = true;

@@ -13,6 +13,8 @@ export interface GameState {
   agua: number;
   vagabundos: number;
   zapatos: number;
+  /** Profundidad en el Nivel 3: cambios encontrados en esta vuelta */
+  profundidad: number;
 
   /** ---- Permanentes ---- */
   /** Pasos de todas las vueltas */
@@ -42,6 +44,7 @@ export function nuevoEstado(): GameState {
     agua: 0,
     vagabundos: 0,
     zapatos: 0,
+    profundidad: 0,
     pasosHistoricos: 0,
     clics: 0,
     fragmentos: 0,
