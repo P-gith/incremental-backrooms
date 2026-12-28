@@ -112,7 +112,7 @@ export class Acuario {
     this.luz = 0.3;
   }
 
-  /** Los tanques se apagan unos segundos (y la lluvia calla: ver main.ts) */
+  /** Los tanques se apagan unos segundos (y el ambiente calla: ver main.ts) */
   apagon(): void {
     this.apagonHasta = ahora() + A.apagon.duracionMs;
     this.ponerApagon(true);

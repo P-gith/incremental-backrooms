@@ -36,7 +36,8 @@ interface Nodos {
   estatica: AudioBuffer | null;
 }
 
-type PistaNivel = { ruta: string; volumen: number };
+/** `cruceS`: segundos del final que se funden con el principio, para archivos que no están cortados en bucle */
+type PistaNivel = { ruta: string; volumen: number; cruceS?: number };
 const PISTAS = A.musicaPorNivel as Record<number, PistaNivel>;
 const SUSTOS = A.susto.archivos;
 
@@ -73,47 +74,33 @@ function volumenGeneral(): number {
 }
 
 /**
- * Lluvia suave y lejana con el zumbido grave de las bombas (Nivel 3), generada sin archivo.
- * Dura un número entero de ciclos del zumbido y el final se funde con el principio: el bucle no se nota.
+ * Prepara un sonido continuo para sonar en bucle sin corte: funde los últimos `cruceS` segundos
+ * con el principio. El resultado dura `cruceS` menos que el original.
  */
-function lluvia(ctx: AudioContext): AudioBuffer {
-  const sr = ctx.sampleRate;
-  const n = sr * 8;
-  const cola = sr; // 1 s de fundido entre el final y el principio
-  const buf = ctx.createBuffer(2, n, sr);
-  for (let canal = 0; canal < 2; canal++) {
-    const x = new Float32Array(n + cola);
-    let grave = 0;
-    let suave = 0;
-    let gota = 0;
-    for (let i = 0; i < x.length; i++) {
-      const blanco = Math.random() * 2 - 1;
-      // Ruido sin graves ni agudos: llueve, pero al otro lado del hormigón
-      suave += (blanco - suave) * 0.22;
-      grave += (suave - grave) * 0.03;
-      // Gotas sueltas algo más cercanas
-      if (Math.random() < 14 / sr) gota = 0.35 + Math.random() * 0.4;
-      gota *= 1 - 260 / sr;
-      x[i] = (suave - grave) * 0.55 + blanco * gota * 0.16;
-    }
-    const y = buf.getChannelData(canal);
-    for (let i = 0; i < n; i++) {
-      const k = i < cola ? i / cola : 1;
-      const ruido = k < 1 ? x[i] * Math.sqrt(k) + x[n + i] * Math.sqrt(1 - k) : x[i];
-      const w = (2 * Math.PI * i) / sr;
-      y[i] = ruido + 0.07 * Math.sin(w * 50) * (1 + 0.3 * Math.sin(w * 0.25)) + 0.025 * Math.sin(w * 100);
+function coserBucle(ctx: AudioContext, buf: AudioBuffer, cruceS: number): AudioBuffer {
+  const cruce = Math.min(Math.floor(cruceS * buf.sampleRate), Math.floor(buf.length / 2));
+  const n = buf.length - cruce;
+  const r = ctx.createBuffer(buf.numberOfChannels, n, buf.sampleRate);
+  for (let canal = 0; canal < buf.numberOfChannels; canal++) {
+    const x = buf.getChannelData(canal);
+    const y = r.getChannelData(canal);
+    y.set(x.subarray(0, n));
+    for (let i = 0; i < cruce; i++) {
+      const k = i / cruce;
+      y[i] = x[i] * Math.sqrt(k) + x[n + i] * Math.sqrt(1 - k);
     }
   }
-  return buf;
+  return r;
 }
 
 /** Descarga y decodifica un archivo. Devuelve null si no existe o no se puede decodificar. */
 async function cargarBuffer(ctx: AudioContext, ruta: string): Promise<AudioBuffer | null> {
-  if (ruta === 'sintetico:lluvia') return lluvia(ctx);
   try {
     const res = await fetch(import.meta.env.BASE_URL + encodeURI(ruta));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await ctx.decodeAudioData(await res.arrayBuffer());
+    const buf = await ctx.decodeAudioData(await res.arrayBuffer());
+    const cruceS = Object.values(PISTAS).find((p) => p.ruta === ruta)?.cruceS;
+    return cruceS ? coserBucle(ctx, buf, cruceS) : buf;
   } catch (e) {
     console.warn(`[audio] No se pudo cargar ${ruta}; el juego sigue sin ese sonido.`, e);
     return null;

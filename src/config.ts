@@ -91,8 +91,8 @@ export const CONFIG = {
       0: { ruta: 'audio/nivel0-ambientacion.mp3', volumen: 1 },
       1: { ruta: 'audio/nivel 1 - ambientacion - propuesta 1.mp3', volumen: 1.3 },
       2: { ruta: 'audio/nivel2 ambiente.mp3', volumen: 1 },
-      // No es un archivo: la lluvia y el zumbido de las bombas se generan en audio.ts
-      3: { ruta: 'sintetico:lluvia', volumen: 1.6 },
+      // Dura 6,6 s y no está cortado en bucle: el final se funde con el principio (cruceS)
+      3: { ruta: 'audio/nivel3 ambiente.mp3', volumen: 1.3, cruceS: 0.8 },
     },
     /** Al cambiar de nivel, la pista vieja se va y la nueva entra con este fundido (s) */
     fundidoCambioS: 2.5,
@@ -420,7 +420,7 @@ export const CONFIG = {
     aguaDesde: 2,
     aguaPorNivel: 0.04,
     aguaMax: 0.36,
-    /** Los tanques se apagan y la lluvia calla. Solo con poca cordura */
+    /** Los tanques se apagan y el sonido ambiental calla. Solo con poca cordura */
     apagon: { umbralCordura: 20, intervaloS: [18, 40] as [number, number], duracionMs: 2800 },
   },
 

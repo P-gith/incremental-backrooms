@@ -431,7 +431,7 @@ async function entrarEscena(nivel: NivelConEscena, intro = true): Promise<void> 
       acuario ?? tuberias ?? (almacen ? new Almacen(lienzoAlmacen()) : await crearIluminacion(canvasEscena(), CONFIG.niveles[1]));
     if (pedida !== escenaPedida) return;
     ilu.alCambiarApagon = (activo) => {
-      // En el acuario no entra la estática: la lluvia se calla y ya está
+      // En el acuario no entra la estática: el ambiente se calla y ya está
       apagonAudio(activo, nivel !== 3);
       if (activo && nivel === 3) log(TEXTOS_ACUARIO.silencio);
       document.body.classList.toggle('escena-oscura', activo);
